@@ -107,6 +107,22 @@ const VAT = new Set(['0.00', '5.50', '10.00', '20.00']);
 /** Legacy-only services replaced by v2 features (wallet top-up and debit). */
 export const RETIRED_SERVICES = new Set(['01010', '01011']);
 
+/**
+ * The service products the application sells at the till (membership, passing membership, gift,
+ * R-ADH-05): they are on sale here, whatever status the legacy sheet carries.
+ */
+export const SOLD_SERVICES = new Set(['01001', '01002', '01004']);
+
+/**
+ * The product of a legacy ticket line. Some lines carry a service code without its leading zero
+ * (`1001` for `01001`): it is matched when the exact code does not exist.
+ */
+export function ticketProductCode(raw: string, known: { has(code: string): boolean }): string {
+  const code = raw.trim();
+  if (known.has(code) || !/^\d{4}$/.test(code)) return code;
+  return known.has(`0${code}`) ? `0${code}` : code;
+}
+
 export function transformProduct(r: LegacyProductRow): { draft: ProductDraft; issues: Issue[] } {
   const issues: Issue[] = [];
   const code = r.PRODNUM.trim();
@@ -140,6 +156,10 @@ export function transformProduct(r: LegacyProductRow): { draft: ProductDraft; is
     status = 'INACTIVE';
   }
   if (RETIRED_SERVICES.has(code)) status = 'INACTIVE';
+  if (SOLD_SERVICES.has(code) && status !== 'ACTIVE') {
+    issue('PRODSTATUT', r.PRODSTATUT, 'service vendu à la caisse non actif', 'repris actif');
+    status = 'ACTIVE';
+  }
 
   let vatRate = fixed(r.PRODTVATX, 2) ?? '0.00';
   if (!VAT.has(vatRate)) {

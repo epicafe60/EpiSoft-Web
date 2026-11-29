@@ -72,6 +72,12 @@ postcode mismatches, unknown permissions…).
 Cagnotte (R-CAG-02): from the first day of the real ticket history, balances are debited from the
 migrated tickets themselves; the legacy `01011` debits of that period, which did not always match
 the tickets, are not imported. Older debits are kept as they are.
+The legacy software prevails on the balance (decision of 2026-11-29): when the rebuilt balance differs
+from `ADHSOLDE`, one visible entry (« Reprise : solde de l’ancien logiciel ») brings it back; the report
+lists each household, and the accounting export of the allocations leaves these entries out.
+
+Services sold at the till (`01001`, `01002`, `01004`) stay on sale, and ticket lines written without
+the leading zero (`1001`) are attached to them.
 
 The import follows the rules of the new application without inventing anything: the products of the
 food universes (1 to 4) are marked as food on creation (allergens and ingredients left to complete);

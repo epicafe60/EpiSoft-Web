@@ -203,7 +203,7 @@ les données de l'ancienne base.
 |---|---|---|
 | Rapport d'import | Comptages égaux à la source, anomalies relues | Oui |
 | Adhérents, foyers, produits, fournisseurs | Mêmes nombres que l'ancien logiciel | Oui |
-| Total des cagnottes et trois foyers choisis par l'équipe | Égaux à l'ancien logiciel | Oui |
+| Total des cagnottes et trois foyers choisis par l'équipe | Égaux à l'ancien logiciel (corrections de reprise relues) | Oui |
 | Ventes et encaissements du dernier mois | Égaux à l'ancien logiciel | Oui |
 | Balance comptable de l'exercice | Équilibrée, soldes comparés | Oui |
 | Stock de dix produits | Égal à l'ancien logiciel | Oui |

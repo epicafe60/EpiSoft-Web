@@ -9,6 +9,7 @@ import {
   planPayment,
   transformProduct,
   type LegacyProductRow,
+  ticketProductCode,
 } from './transform-lot1';
 
 const row = (over: Partial<LegacyProductRow> = {}): LegacyProductRow => ({
@@ -206,5 +207,26 @@ describe('firstContinuousTicketDate', () => {
   it('keeps the first day of a continuous history, and handles empty input', () => {
     expect(firstContinuousTicketDate(['2026-04-08 10:00:00', '2026-05-01'])).toBe('2026-04-08');
     expect(firstContinuousTicketDate([])).toBeNull();
+  });
+});
+
+describe('services sold at the till', () => {
+  it('stay on sale whatever status the legacy sheet carries', () => {
+    for (const code of ['01001', '01002', '01004']) {
+      const out = transformProduct(row({ PRODNUM: code, PRODSTATUT: 0 }));
+      expect(out.draft.status).toBe('ACTIVE');
+      expect(out.issues.map((i) => i.action)).toContain('repris actif');
+    }
+    expect(transformProduct(row({ PRODNUM: '01005', PRODSTATUT: 0 })).draft.status).toBe(
+      'ON_ORDER',
+    );
+  });
+
+  it('are found on a ticket line written without the leading zero', () => {
+    const known = new Set(['01001', '1500', '01500']);
+    expect(ticketProductCode(' 1001 ', known)).toBe('01001');
+    expect(ticketProductCode('1500', known)).toBe('1500'); // the exact code prevails
+    expect(ticketProductCode('1002', known)).toBe('1002'); // no product to take it
+    expect(ticketProductCode('110002', known)).toBe('110002');
   });
 });
