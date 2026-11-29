@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { household, member, membershipType, product, walletEntry } from '@episoft/db';
+import { LEGACY_BALANCE_COMMENT } from '@episoft/shared';
 import { toShopDate } from '../src/lib/dates';
 import { createUser, login, setupTestApp } from './helpers';
 import { addProduct, openTill, type Till } from './till-fixtures';
@@ -113,6 +114,15 @@ describe('GET /reports/allocations (R-CPT-20)', () => {
     await t.db
       .insert(walletEntry)
       .values({ householdId, amount: '-7.40', kind: 'PURCHASE', comment: 'Reprise' });
+    // The balance taken over from the legacy software is not an operation of the period.
+    await t.db
+      .insert(walletEntry)
+      .values({
+        householdId,
+        amount: '50.00',
+        kind: 'CORRECTION',
+        comment: LEGACY_BALANCE_COMMENT,
+      });
 
     const res = await get(`from=${today()}&to=${today()}`);
     expect(res.statusCode).toBe(200);
