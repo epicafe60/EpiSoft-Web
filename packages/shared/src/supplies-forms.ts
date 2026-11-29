@@ -140,6 +140,8 @@ export const receiptSchema = z.object({
          * false: the sheet is never touched, the real cost stays on the receipt line only.
          */
         updateProductPrice: z.boolean().default(false),
+        /** Why the product will sell below this purchase price (art. L442-5): audited. */
+        belowCostReason: z.string().trim().max(300).nullish(),
       }),
     )
     .min(1, 'Aucune quantité reçue.')

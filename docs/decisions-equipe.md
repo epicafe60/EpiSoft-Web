@@ -8,6 +8,8 @@ L'outil ne cherche pas à anticiper tous les scénarios. La boutique a ouvert le
 
 > **Mise à jour du 15 novembre 2026 (propriétaire du projet) : la décision « Prix d'achat et TVA : saisis, jamais calculés » ci-dessous est REMPLACÉE** pour des raisons de conformité (TVA, plan comptable, loi anti-fraude TVA). Désormais, c'est le serveur qui garantit la cohérence : une TVA de fiche produit doit valoir PA HT × taux (à 1 centime près) ; une facture fournisseur est ventilée par taux (0, 2,1, 5,5, 10, 20 %), son HT, sa TVA et son TTC sont des sommes calculées, et une ligne dont la TVA s'écarte de plus de 2 centimes de HT × taux est refusée avec un message clair ; la TVA incluse dans un ticket est calculée par taux (jamais ligne par ligne). Le régime de TVA (assujetti, franchise en base art. 293 B, exonéré art. 261) est un paramètre daté, voir l'ADR 0016. Le reste du document (réception, modules à ne pas construire, consommation interne) reste valable.
 
+> **Précisé le 2026-11-28 (signalements SIG-0002 et SIG-0005)** : sur la fiche produit, la TVA et le PA TTC se remplissent d'après le PA HT et le taux. La personne peut les ajuster dans la tolérance d'un centime.
+
 ## Décisions
 
 ### Prix d'achat et TVA : saisis, jamais calculés (REMPLACÉ le 15 novembre 2026, voir ci-dessus et ADR 0016)
@@ -28,6 +30,7 @@ Le prix d'achat de la fiche produit **n'est pas mis à jour automatiquement** à
 - L'écran de réception montre, par ligne, le prix de la fiche, le prix commandé et le prix reçu, et met l'écart en évidence (montant et %). Une case « Mettre à jour la fiche produit », **décochée par défaut**, met la fiche à jour (HT, TVA et TTC cohérents avec le taux du produit) ; sans case cochée la fiche n'est pas touchée. Le serveur applique la même règle.
 - Le coût réel reste toujours sur la ligne de réception et sur le mouvement de stock, quelle que soit la case.
 - L'écran affiche l'effet du nouveau prix d'achat sur la marge.
+- **Précisé le 2026-11-28 (signalement SIG-0003)** : si la fiche ainsi modifiée (prix d'achat ou prix de vente) se vend sous le prix d'achat, un motif est exigé et conservé dans le journal, comme sur la fiche produit (art. L442-5 du Code de commerce). Le serveur applique la règle.
 
 ### À ne pas construire pour l'instant
 

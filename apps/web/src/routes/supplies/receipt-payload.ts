@@ -1,4 +1,10 @@
-import { parsePrice4, parseQtyToMilli } from '@episoft/shared';
+import {
+  centsToDecimal,
+  parseAmountToCents,
+  parsePrice4,
+  parseQtyToMilli,
+  salePriceProblem,
+} from '@episoft/shared';
 
 // What the reception screen sends. Pure, so it is tested without the screen.
 
@@ -13,6 +19,8 @@ export interface ReceiveFormLine {
   newSalePrice: string;
   /** « Mettre à jour la fiche produit »: unchecked by default, never implied. */
   updateProductPrice: boolean;
+  /** Why the product will sell below the received price. */
+  belowCostReason: string;
 }
 
 /**
@@ -32,11 +40,35 @@ export function receiptPayload(lines: ReceiveFormLine[], date: string, closeOrde
       bestBefore: l.bestBefore || null,
       lotNumber: l.lotNumber.trim() || null,
       updateProductPrice: l.updateProductPrice === true,
+      belowCostReason: l.belowCostReason.trim() || null,
     })),
     newSalePrices: Object.fromEntries(
       received.filter((l) => l.newSalePrice).map((l) => [l.productId, l.newSalePrice]),
     ),
   };
+}
+
+/**
+ * True when what the line changes on the product sheet (its selling price, or its purchase price)
+ * leaves it sold below the received price: a reason is then asked, as the server does.
+ */
+export function sellsAtLoss(
+  l: ReceiveFormLine & { salePrice: string; vatRate: string; previousPrice: string | null },
+): boolean {
+  const current = parseAmountToCents(l.salePrice) ?? 0;
+  const next = l.newSalePrice ? parseAmountToCents(l.newSalePrice) : null;
+  const pvChanged = next !== null && next !== current;
+  const paChanged =
+    l.updateProductPrice && parsePrice4(l.unitPriceExcl) !== parsePrice4(l.previousPrice);
+  if (!pvChanged && !(paChanged && current > 0)) return false;
+  return (
+    salePriceProblem({
+      kind: 'GOODS',
+      salePrice: centsToDecimal(pvChanged ? next : current),
+      purchasePriceExcl: l.unitPriceExcl,
+      vatRate: l.vatRate,
+    }) !== null
+  );
 }
 
 /** The gap between a reference price and the received one: amount (4 decimals) and percent. */

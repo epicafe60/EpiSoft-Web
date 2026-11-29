@@ -5,6 +5,7 @@ import {
   productCreateSchema,
   productPatchSchema,
   purchaseAmountsFromExcl,
+  fillPurchaseAmounts,
   purchasePriceIncl,
   purchasePricesProblem,
   walletCorrectionSchema,
@@ -193,5 +194,52 @@ describe('purchaseAmountsFromExcl (R-PRD-04)', () => {
   it('is null for an invalid price', () => {
     expect(purchaseAmountsFromExcl('abc', '20')).toBeNull();
     expect(purchaseAmountsFromExcl('-1', '20')).toBeNull();
+  });
+});
+
+describe('fillPurchaseAmounts (R-PRD-04, SIG-0002)', () => {
+  const sheet = (p: Partial<Parameters<typeof fillPurchaseAmounts>[0]>) => ({
+    purchasePriceExcl: '1,20',
+    purchaseVatAmount: '',
+    purchasePriceIncl: '',
+    vatRate: '5.50',
+    ...p,
+  });
+  it('fills the VAT and the PA TTC from the PA HT and the rate', () => {
+    const filled = { purchaseVatAmount: '0.066', purchasePriceIncl: '1.266' };
+    expect(fillPurchaseAmounts(sheet({}), 'purchasePriceExcl')).toEqual(filled);
+    expect(fillPurchaseAmounts(sheet({ vatRate: '20.00' }), 'vatRate')).toEqual({
+      purchaseVatAmount: '0.24',
+      purchasePriceIncl: '1.44',
+    });
+  });
+  it('follows a VAT amount or a PA TTC adjusted to the invoice', () => {
+    expect(fillPurchaseAmounts(sheet({ purchaseVatAmount: '0,07' }), 'purchaseVatAmount')).toEqual({
+      purchasePriceIncl: '1.27',
+    });
+    expect(fillPurchaseAmounts(sheet({ purchasePriceIncl: '1,27' }), 'purchasePriceIncl')).toEqual({
+      purchaseVatAmount: '0.07',
+    });
+  });
+  it('leaves the sheet alone while a value is unfinished or impossible', () => {
+    expect(fillPurchaseAmounts(sheet({ purchasePriceExcl: '1,' }), 'purchasePriceExcl')).toEqual(
+      {},
+    );
+    expect(fillPurchaseAmounts(sheet({ purchasePriceExcl: '' }), 'vatRate')).toEqual({});
+    expect(fillPurchaseAmounts(sheet({ purchasePriceIncl: '1' }), 'purchasePriceIncl')).toEqual({});
+  });
+  it('empties the derived amounts with the PA HT', () => {
+    expect(fillPurchaseAmounts(sheet({ purchasePriceExcl: ' ' }), 'purchasePriceExcl')).toEqual({
+      purchaseVatAmount: '',
+      purchasePriceIncl: '',
+    });
+  });
+  it('is always accepted by the server', () => {
+    for (const excl of ['0.0001', '1.2', '3.15', '999.9999'])
+      for (const vatRate of ['0.00', '2.10', '5.50', '10.00', '20.00']) {
+        const v = sheet({ purchasePriceExcl: excl, vatRate });
+        const filled = { ...v, ...fillPurchaseAmounts(v, 'purchasePriceExcl') };
+        expect(purchasePricesProblem(filled)).toBeNull();
+      }
   });
 });

@@ -306,6 +306,8 @@ export interface ReceiptInput {
     lotNumber?: string | null;
     /** Only a line that asks for it updates the product sheet (PA HT, VAT, PA TTC). */
     updateProductPrice?: boolean;
+    /** The reason of an exceptional sale below the purchase price. */
+    belowCostReason?: string | null;
   }[];
   closeOrder: boolean;
   newSalePrices: Record<string, string>;
@@ -453,18 +455,6 @@ export async function recordReceipt(
     // Accepted selling price, and the purchase price of the sheet only when the line asks for it
     // (R-PRD-05 history, R-PRD-06 labels). The three amounts stay coherent with the VAT rate.
     const newSale = input.newSalePrices[p.id];
-    if (newSale !== undefined) {
-      const sale = salePriceProblem({
-        kind: p.kind,
-        salePrice: newSale,
-        purchasePriceExcl: l.unitPriceExcl,
-        vatRate: p.vatRate,
-      });
-      if (sale)
-        throw badRequest(`${p.name} : ${sale.message}`, [
-          { path: `newSalePrices.${p.id}`, message: sale.message },
-        ]);
-    }
     const pvChanged = newSale !== undefined && newSale !== p.salePrice;
     const amounts = l.updateProductPrice
       ? purchaseAmountsFromExcl(l.unitPriceExcl, p.vatRate)
@@ -481,6 +471,26 @@ export async function recordReceipt(
       (amounts.purchasePriceExcl !== p.purchasePriceExcl ||
         amounts.purchaseVatAmount !== p.purchaseVatAmount ||
         amounts.purchasePriceIncl !== p.purchasePriceIncl);
+    // Art. L442-5: the rule of the product sheet holds here too, for a new selling price as for a
+    // purchase price that reaches the sheet. A product with no selling price is not judged on it.
+    const priced = pvChanged || (paChanged && Number(p.salePrice) > 0);
+    const price = {
+      kind: p.kind,
+      salePrice: pvChanged ? newSale! : p.salePrice,
+      purchasePriceExcl: l.unitPriceExcl,
+      vatRate: p.vatRate,
+    };
+    const belowCost = priced ? salePriceProblem(price) : null;
+    const refusal = priced
+      ? salePriceProblem({ ...price, belowCostReason: l.belowCostReason })
+      : null;
+    if (refusal)
+      throw badRequest(`${p.name} : ${refusal.message}`, [
+        {
+          path: pvChanged ? `newSalePrices.${p.id}` : `lines.${i}.belowCostReason`,
+          message: refusal.message,
+        },
+      ]);
     if (paChanged || pvChanged) {
       const [after] = await tx
         .update(product)
@@ -516,6 +526,7 @@ export async function recordReceipt(
             salePrice: after!.salePrice,
             name: p.name,
             receipt: number,
+            ...(belowCost ? { belowCostReason: l.belowCostReason } : {}),
           },
         });
     }

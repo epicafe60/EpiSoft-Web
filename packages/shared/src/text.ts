@@ -15,3 +15,24 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function isValidEmail(s: string): boolean {
   return EMAIL_RE.test(s);
 }
+
+export interface GroupedChoice {
+  name: string;
+  group: string;
+}
+
+const startsWords = (text: string, query: string) => {
+  const words = normalizeSearch(text).split(/[^a-z0-9]+/);
+  return query.split(/[^a-z0-9]+/).every((q) => words.some((w) => w.startsWith(q)));
+};
+
+/**
+ * SIG-0004: the choices of a long list (the shelves) found by their first letters, accents ignored.
+ * The names that match come alone; the group (the universe) is only searched when no name does.
+ */
+export function filterChoices<T extends GroupedChoice>(choices: readonly T[], query: string): T[] {
+  const q = normalizeSearch(query);
+  if (!q) return [...choices];
+  const byName = choices.filter((c) => startsWords(c.name, q));
+  return byName.length ? byName : choices.filter((c) => startsWords(`${c.group} ${c.name}`, q));
+}

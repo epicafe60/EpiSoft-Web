@@ -7,7 +7,12 @@ fois**. Rien ici ne s'exécute tout seul. Répété en local le 2026-11-22 sur u
 Le commit à livrer est noté `$COMMIT` (le dernier de `main` après la dernière PR mergée). Les chemins
 viennent de la production telle que relevée le 2026-11-22 : `/opt/episoft-web/src` (code, du 08/11),
 `/etc/episoft/` (réglages), `/var/backups/episoft` (sauvegardes), service `episoft-web`, utilisateur `episoft`.
-Les lignes marquées **[à confirmer]** reposent sur une hypothèse à vérifier avant de les lancer.
+Relevé en lecture seule le 2026-11-22 : l'unité `episoft-web` lance `node --enable-source-maps dist/server.js`
+depuis `/opt/episoft-web/src/apps/api` (utilisateur `episoft`, `ProtectSystem=full`, `/var` reste
+inscriptible) ; `WEB_DIST` et `MIGRATIONS_DIR` pointent dans `/opt/episoft-web/src/…` : renommer `src.new` en
+`src` suffit. Le dossier `src` appartient à `episoft`, qui peut construire sans sudo. L'ancienne version (08/11)
+ne contient pas `deploy/smoke.mjs` : on le lance depuis la nouvelle. Reste **[à confirmer]** : la commande de
+build, que seul le premier essai sur le serveur confirme.
 
 Connexion (depuis le poste de développement) :
 
@@ -90,7 +95,7 @@ sudo bash -c 'cd /opt/episoft-web/src.new && set -a && . /etc/episoft/migrate.en
 
 # 5. Bascule du code, en gardant l'ancien pour le retour arrière
 sudo bash -c 'cd /opt/episoft-web && mv src src.prev-20261108 && mv src.new src && chown -R episoft:episoft src'
-#   [à confirmer] les chemins WEB_DIST et MIGRATIONS_DIR de api.env pointent dans /opt/episoft-web/src/…
+#   (WEB_DIST et MIGRATIONS_DIR pointent dans /opt/episoft-web/src/… : confirmé le 22/11)
 
 # 6. Démarrage
 sudo systemctl start episoft-web

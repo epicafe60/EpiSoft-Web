@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,8 +10,8 @@ import { euro, formatDate } from '@/lib/format';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Badge, Card, CardContent, CardHeader, CardTitle, Table } from '@/components/ui/card';
 import { Alert, Checkbox, Field, Input, Label } from '@/components/ui/form';
-import { Select, Textarea } from '@/components/ui/inputs';
-import type { Commune } from '@/lib/types';
+import { Textarea } from '@/components/ui/inputs';
+import { CommuneField } from '@/components/commune-field';
 import { ORDER_STATUS_LABELS, type SupplierDetail, type SupplierRow } from '@/lib/types-supplies';
 import { SortTh, useSort, NoMatchRow } from '@/components/ui/sortable';
 import { QueryError } from '../errors';
@@ -21,8 +21,6 @@ import {
   supplierToForm as toForm,
   type SupplierFormState as FormState,
 } from './supplier-payload';
-
-const NEW_TOWN = '__new__';
 
 const SUPPLIER_SORT = {
   code: (s: SupplierRow) => s.code,
@@ -157,28 +155,6 @@ function SupplierForm({
   const queryClient = useQueryClient();
   const [f, setF] = useState<FormState>(supplier ? toForm(supplier) : EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const communes = useQuery({
-    queryKey: ['communes'],
-    queryFn: () => api.get<Commune[]>('/communes'),
-    staleTime: Infinity,
-  });
-  const [newTown, setNewTown] = useState<string | null>(null);
-  const communeChoices = useMemo(
-    () =>
-      (communes.data ?? []).filter(
-        (c) =>
-          !/^\d{5}$/.test(f.postcode ?? '') || c.postcode === f.postcode || c.id === f.communeId,
-      ),
-    [communes.data, f.postcode, f.communeId],
-  );
-  const addTown = useMutation({
-    mutationFn: () => api.post<Commune>('/communes', { postcode: f.postcode, name: newTown ?? '' }),
-    onSuccess: async (c) => {
-      await queryClient.invalidateQueries({ queryKey: ['communes'] });
-      setNewTown(null);
-      set('communeId', c.id);
-    },
-  });
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((x) => ({ ...x, [k]: v }));
   const payload = () => supplierPayload(f, supplier);
   const save = useMutation({
@@ -251,54 +227,12 @@ function SupplierForm({
             {text('street', 'Adresse')}
             <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
               {text('postcode', 'Code postal', { inputMode: 'numeric', maxLength: 5 })}
-              <Field label="Commune" error={errors.communeId}>
-                {(p) => (
-                  <Select
-                    {...p}
-                    value={newTown ? NEW_TOWN : (f.communeId ?? '')}
-                    onChange={(e) => {
-                      if (e.target.value === NEW_TOWN) {
-                        setNewTown('');
-                        set('communeId', null);
-                      } else {
-                        setNewTown(null);
-                        set('communeId', e.target.value || null);
-                      }
-                    }}
-                  >
-                    <option value="">—</option>
-                    {communeChoices.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.postcode})
-                      </option>
-                    ))}
-                    <option value={NEW_TOWN}>Autre commune…</option>
-                  </Select>
-                )}
-              </Field>
-              {newTown !== null ? (
-                <div className="grid gap-2 sm:col-span-2">
-                  <Field label="Nom de la nouvelle commune" error={addTown.error?.message}>
-                    {(p) => (
-                      <Input {...p} value={newTown} onChange={(e) => setNewTown(e.target.value)} />
-                    )}
-                  </Field>
-                  <p className="text-xs text-muted-foreground">
-                    Saisissez d’abord le code postal ci-dessus : la commune est ajoutée à la liste
-                    avec ce code.
-                  </p>
-                  <div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={addTown.isPending || !newTown.trim()}
-                      onClick={() => addTown.mutate()}
-                    >
-                      Ajouter la commune
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
+              <CommuneField
+                postcode={f.postcode ?? ''}
+                value={f.communeId ?? null}
+                onChange={(id) => set('communeId', id)}
+                error={errors.communeId}
+              />
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
               {text('minOrderAmount', 'Minimum de commande (€ HT)', { inputMode: 'decimal' })}

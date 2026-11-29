@@ -458,7 +458,7 @@ export function SettingsPage() {
         <SettingCard
           settingKey="pos.defaultFloat"
           title="Fond de caisse par défaut"
-          description="Proposé à l’ouverture d’une session de caisse."
+          description="Proposé à la toute première ouverture de caisse seulement. Ensuite, la caisse propose le « nouveau fond de caisse » de la dernière clôture, et ce montant ne change pas ici."
           initial={data['pos.defaultFloat']}
         >
           {(v, set, errors) => (

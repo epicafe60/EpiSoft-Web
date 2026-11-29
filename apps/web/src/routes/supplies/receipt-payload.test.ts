@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { priceGap, receiptPayload, type ReceiveFormLine } from './receipt-payload';
+import { priceGap, receiptPayload, type ReceiveFormLine, sellsAtLoss } from './receipt-payload';
 
 const line = (over: Partial<ReceiveFormLine> = {}): ReceiveFormLine => ({
   orderLineId: null,
@@ -10,6 +10,7 @@ const line = (over: Partial<ReceiveFormLine> = {}): ReceiveFormLine => ({
   lotNumber: '',
   newSalePrice: '',
   updateProductPrice: false,
+  belowCostReason: '',
   ...over,
 });
 
@@ -43,5 +44,26 @@ describe('priceGap', () => {
     expect(priceGap('1', '1.0000')).toEqual({ amount4: 0, pct: 0 });
     expect(priceGap(null, '1')).toBeNull();
     expect(priceGap('0', '1')).toEqual({ amount4: 10000, pct: null });
+  });
+});
+
+describe('sellsAtLoss (SIG-0003)', () => {
+  const sheet = (patch: object) => ({
+    ...line(),
+    salePrice: '3.70',
+    vatRate: '5.50',
+    previousPrice: '3.50',
+    unitPriceExcl: '4.10',
+    ...patch,
+  });
+  it('asks for a reason when the sheet takes a price above the selling price', () => {
+    expect(sellsAtLoss(sheet({ updateProductPrice: true }))).toBe(true);
+    expect(sellsAtLoss(sheet({ updateProductPrice: true, newSalePrice: '4,50' }))).toBe(false);
+    expect(sellsAtLoss(sheet({ newSalePrice: '4,00' }))).toBe(true);
+  });
+  it('asks nothing when the sheet does not change', () => {
+    expect(sellsAtLoss(sheet({}))).toBe(false);
+    expect(sellsAtLoss(sheet({ updateProductPrice: true, previousPrice: '4.1000' }))).toBe(false);
+    expect(sellsAtLoss(sheet({ updateProductPrice: true, salePrice: '0.00' }))).toBe(false);
   });
 });

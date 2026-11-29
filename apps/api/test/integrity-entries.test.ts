@@ -402,6 +402,33 @@ describe('stock and receipts', () => {
     expect(pathsOf(p)).toEqual([`newSalePrices.${o.productId}`]);
   });
 
+  // SIG-0003: the sheet takes a purchase price above the selling price (15 €) at a reception.
+  it('asks for a reason when a receipt leaves the product sold below its purchase price', async () => {
+    const o = await orderOf('5');
+    const receive = (extra: object) =>
+      call(h, 'POST', `/purchase-orders/${o.id}/receipts`, {
+        lines: [
+          {
+            orderLineId: o.lineId,
+            productId: o.productId,
+            qty: '1',
+            unitPriceExcl: '20.0000',
+            ...extra,
+          },
+        ],
+      });
+    const p = refused(await receive({ updateProductPrice: true }));
+    expect(pathsOf(p)).toEqual(['lines.0.belowCostReason']);
+    // The sheet is not touched: nothing to justify.
+    expect((await receive({})).statusCode).toBe(200);
+    const ok = await receive({ updateProductPrice: true, belowCostReason: 'DLC courte' });
+    expect(ok.statusCode).toBe(200);
+    const audit = await t.db.execute<{ after: { belowCostReason?: string } }>(
+      sql`select after from app.audit_log where action = 'product.update' and entity_id = ${o.productId}`,
+    );
+    expect(audit.rows.map((r) => r.after.belowCostReason)).toEqual(['DLC courte']);
+  });
+
   it('refuses invoices with an impossible date, an excessive total or a due date before the invoice', async () => {
     const [s] = await t.db
       .insert(supplier)
