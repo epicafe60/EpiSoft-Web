@@ -17,6 +17,7 @@
     "db:migrate": "pnpm --filter @episoft/db migrate",
     "db:seed": "pnpm --filter @episoft/db seed",
     "legacy:migrate": "pnpm --filter @episoft/db legacy",
+    "carry-over": "pnpm --filter @episoft/db carry-over",
     "e2e": "pnpm --filter @episoft/e2e e2e"
   },
   "devDependencies": {

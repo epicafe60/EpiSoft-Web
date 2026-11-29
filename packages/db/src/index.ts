@@ -9,6 +9,8 @@ import * as schema from './schema';
 
 export * as schema from './schema';
 export * from './schema';
+export * from './carry-over/carry-over';
+export * from './carry-over/decisions';
 export { loadEnv, requireEnv, REPO_ROOT } from './env';
 
 export type Db = NodePgDatabase<typeof schema>;

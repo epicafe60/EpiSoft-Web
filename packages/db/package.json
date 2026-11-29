@@ -10,6 +10,7 @@
     "generate": "drizzle-kit generate",
     "migrate": "tsx src/cli/migrate.ts",
     "legacy": "tsx src/legacy/migrate-legacy.ts",
+    "carry-over": "tsx src/cli/carry-over.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
