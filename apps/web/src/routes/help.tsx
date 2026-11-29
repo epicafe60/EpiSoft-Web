@@ -207,7 +207,7 @@ const SECTIONS: Section[] = [
         question: 'À la réception, l’application signale un prix d’achat qui change',
         answer: [
           'Pour chaque ligne, l’écran montre le prix de la fiche, le prix commandé et le prix reçu, avec l’écart en euros et en pourcentage. Le prix reçu sert au coût réel du stock et de la marge, mais la fiche produit n’est pas modifiée toute seule.',
-          'Comparez avec le bon de livraison ou la facture. Si le nouveau prix doit devenir le prix habituel, cochez « Mettre à jour la fiche produit » sur la ligne (HT, TVA et TTC sont recalculés au taux du produit) et pensez à ajuster le prix de vente. Sinon, laissez décoché ; si le prix est faux, corrigez-le avant de valider.',
+          'Comparez avec le bon de livraison ou la facture. Si le nouveau prix doit devenir le prix habituel, cochez « Mettre à jour la fiche produit » sur la ligne (HT, TVA et TTC sont recalculés au taux du produit) et pensez à ajuster le prix de vente : s’il passe sous le prix d’achat, un nouveau prix ou un motif est demandé. Sinon, laissez décoché ; si le prix est faux, corrigez-le avant de valider.',
         ],
       },
       {

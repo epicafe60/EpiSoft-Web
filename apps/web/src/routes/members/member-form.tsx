@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState, type FormEvent } from 'react';
+import { useDeferredValue, useState, type FormEvent } from 'react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,7 +22,8 @@ import { Button } from '@/components/ui/button';
 import { Badge, Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, Checkbox, Field, Input, Label } from '@/components/ui/form';
 import { Select } from '@/components/ui/inputs';
-import type { Commune, MemberDetail } from '@/lib/types';
+import { CommuneField } from '@/components/commune-field';
+import type { MemberDetail } from '@/lib/types';
 import { ConsentsCard } from './consents-card';
 import { PageHeader } from '../shell';
 import { QueryError } from '../errors';
@@ -60,19 +61,8 @@ function MemberForm({ member, notice }: { member: MemberDetail | null; notice?: 
   const [newHousehold, setNewHousehold] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [badge, setBadge] = useState<{ token: string; number: number; name: string } | null>(null);
-  const communes = useQuery({
-    queryKey: ['communes'],
-    queryFn: () => api.get<Commune[]>('/communes'),
-    staleTime: Infinity,
-  });
-
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
-  const communeChoices = useMemo(
-    () => (communes.data ?? []).filter((c) => !form.postcode || c.postcode === form.postcode),
-    [communes.data, form.postcode],
-  );
-
   const save = useMutation({
     mutationFn: async () => {
       if (!member) {
@@ -251,22 +241,12 @@ function MemberForm({ member, notice }: { member: MemberDetail | null; notice?: 
               {text('street', 'Adresse')}
               <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
                 {text('postcode', 'Code postal', { inputMode: 'numeric', maxLength: 5 })}
-                <Field label="Commune" error={errors.communeId}>
-                  {(p) => (
-                    <Select
-                      {...p}
-                      value={form.communeId}
-                      onChange={(e) => set('communeId', e.target.value)}
-                    >
-                      <option value="">—</option>
-                      {communeChoices.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} ({c.postcode})
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
+                <CommuneField
+                  postcode={form.postcode}
+                  value={form.communeId || null}
+                  onChange={(id) => set('communeId', id ?? '')}
+                  error={errors.communeId}
+                />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 {text('phone', 'Téléphone', { type: 'tel' })}

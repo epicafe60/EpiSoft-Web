@@ -239,6 +239,45 @@ export function purchaseAmountsFromExcl(
   };
 }
 
+export interface PurchaseAmountsInput {
+  purchasePriceExcl: string;
+  purchaseVatAmount: string;
+  purchasePriceIncl: string;
+  vatRate: string;
+}
+
+/** As the sheet shows a stored amount: at least 2 decimals, no useless zero. */
+const shownAmount = (p4: number) => price4ToDecimal(p4).replace(/0{1,2}$/, '');
+
+/**
+ * What the product sheet fills in while one of the four values is typed (R-PRD-04, R-TVA-02): the PA
+ * HT or the rate give the VAT amount and the PA TTC; a VAT amount adjusted to the invoice gives the
+ * PA TTC; a PA TTC typed gives the VAT amount. The field being typed is never rewritten, and the
+ * server still refuses what does not add up. Returns the fields to change.
+ */
+export function fillPurchaseAmounts(
+  v: PurchaseAmountsInput,
+  typed: keyof PurchaseAmountsInput,
+): Partial<Pick<PurchaseAmountsInput, 'purchaseVatAmount' | 'purchasePriceIncl'>> {
+  if (typed === 'purchasePriceExcl' && !v.purchasePriceExcl.trim())
+    return { purchaseVatAmount: '', purchasePriceIncl: '' };
+  const excl4 = parsePrice4(v.purchasePriceExcl);
+  if (excl4 === null || excl4 < 0) return {};
+  if (typed === 'purchaseVatAmount') {
+    const vat4 = parsePrice4(v.purchaseVatAmount);
+    return vat4 === null || vat4 < 0 ? {} : { purchasePriceIncl: shownAmount(excl4 + vat4) };
+  }
+  if (typed === 'purchasePriceIncl') {
+    const incl4 = parsePrice4(v.purchasePriceIncl);
+    return incl4 === null || incl4 < excl4 ? {} : { purchaseVatAmount: shownAmount(incl4 - excl4) };
+  }
+  const vat4 = vatOfExcl4(excl4, v.vatRate);
+  return {
+    purchaseVatAmount: shownAmount(vat4),
+    purchasePriceIncl: shownAmount(excl4 + vat4),
+  };
+}
+
 export const productFields = {
   name: z.string().trim().min(1, 'Nom requis.').max(200),
   description: text(1000),

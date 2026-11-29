@@ -28,7 +28,7 @@ import { ProductPicker } from '@/components/product-picker';
 import { type OrderDetail } from '@/lib/types-supplies';
 import { type ProductDetail } from '@/lib/types';
 import { orderLinesPayload } from './order-payload';
-import { priceGap, receiptPayload } from './receipt-payload';
+import { priceGap, receiptPayload, sellsAtLoss } from './receipt-payload';
 
 interface EditLine {
   productId: string;
@@ -472,6 +472,8 @@ interface ReceiveLine {
   orderedPrice: string | null;
   /** « Mettre à jour la fiche produit »: unchecked by default. */
   updateProductPrice: boolean;
+  /** Why the product will sell below the received price. */
+  belowCostReason: string;
   remaining: string;
   qty: string;
   unitPriceExcl: string;
@@ -527,6 +529,7 @@ export function ReceiveDialog({
           previousPrice: l.purchasePriceExcl,
           orderedPrice: Number(l.unitPriceExcl).toString(),
           updateProductPrice: false,
+          belowCostReason: '',
           remaining: formatQty(remaining),
           qty: remaining ? formatQty(remaining) : '',
           unitPriceExcl: Number(l.unitPriceExcl).toString(),
@@ -601,6 +604,7 @@ export function ReceiveDialog({
                   previousPrice: detail.purchasePriceExcl,
                   orderedPrice: null,
                   updateProductPrice: false,
+                  belowCostReason: '',
                   remaining: '—',
                   qty: '1',
                   unitPriceExcl: detail.purchasePriceExcl
@@ -747,6 +751,20 @@ export function ReceiveDialog({
                           </Button>
                         ) : null}
                       </div>
+                      {sellsAtLoss(l) ? (
+                        <div className="mt-1 grid gap-1">
+                          <span className="text-xs font-medium text-destructive">
+                            Vente sous le prix d’achat : saisissez un nouveau PV, ou le motif.
+                          </span>
+                          <Input
+                            aria-label={`Motif de vente sous le prix d’achat ${l.name}`}
+                            placeholder="Motif (DLC courte…)"
+                            maxLength={300}
+                            value={l.belowCostReason}
+                            onChange={(e) => set(i, { belowCostReason: e.target.value })}
+                          />
+                        </div>
+                      ) : null}
                     </td>
                   </tr>
                 );

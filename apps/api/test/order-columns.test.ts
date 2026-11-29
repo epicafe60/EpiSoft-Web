@@ -171,6 +171,8 @@ describe('reception: the product sheet changes only on an explicit confirmation'
 
   it('with updateProductPrice the three amounts follow the VAT rate; history and audit are written', async () => {
     const { s, p } = await setup();
+    // Sold above the new purchase price: no reason to ask (art. L442-5).
+    await t.db.update(product).set({ salePrice: '9.00' }).where(eq(product.id, p.id));
     const { o, line } = await ordered(s, p);
     const res = await call('POST', `/purchase-orders/${o.id}/receipts`, {
       lines: [

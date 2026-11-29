@@ -1,4 +1,4 @@
-import { hasAnyRole, sellsBelowCost } from '@episoft/shared';
+import { hasAnyRole, sellsBelowCost, fillPurchaseAmounts } from '@episoft/shared';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useDeferredValue, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
@@ -41,6 +41,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, Table } from '@/components/ui/card';
 import { Alert, Checkbox, Field, Input, Label } from '@/components/ui/form';
 import { Select, Textarea } from '@/components/ui/inputs';
+import { SearchSelect } from '@/components/search-select';
 import type { CatalogRefs, ProductDetail } from '@/lib/types';
 import { PageHeader } from '../shell';
 import { QueryError } from '../errors';
@@ -52,6 +53,15 @@ import {
   productToPayload as toPayload,
   type ProductFormState as FormState,
 } from './product-payload';
+
+const PURCHASE_AMOUNTS = [
+  'purchasePriceExcl',
+  'purchaseVatAmount',
+  'purchasePriceIncl',
+  'vatRate',
+] as const;
+const isPurchaseAmount = (k: string): k is (typeof PURCHASE_AMOUNTS)[number] =>
+  (PURCHASE_AMOUNTS as readonly string[]).includes(k);
 
 export function NewProductPage() {
   return <ProductForm product={null} />;
@@ -81,7 +91,11 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
     staleTime: 60_000,
   });
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) =>
-    setForm((f) => ({ ...f, [k]: v }));
+    setForm((f) => {
+      const next = { ...f, [k]: v };
+      // R-PRD-04: the purchase amounts follow each other while one of them is typed.
+      return isPurchaseAmount(k) ? { ...next, ...fillPurchaseAmounts(next, k) } : next;
+    });
   // A product with almost the same name may already exist: say so before it is created twice.
   const typedName = useDeferredValue(form.name.trim());
   const similar = useQuery({
@@ -144,7 +158,7 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
     save.mutate();
   };
 
-  // PA TTC is whatever the team typed (R-PRD-04): it is only read here, for the margin.
+  // The PA TTC of the sheet (filled or typed) is only read here, for the margin.
   const incl4 = parsePrice4(form.purchasePriceIncl);
   const incl = incl4 !== null && incl4 > 0 ? incl4 / 10_000 : null;
   const sale = parseAmountToCents(form.salePrice);
@@ -277,15 +291,21 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
                 )}
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
-                {select(
-                  'categoryId',
-                  'Rayon',
-                  (refs.data?.categories ?? []).map((c) => [
-                    c.id,
-                    `${universeName(c.universeId)} › ${c.name}`,
-                  ]),
-                  true,
-                )}
+                <Field label="Rayon" error={errors.categoryId}>
+                  {(p) => (
+                    <SearchSelect
+                      {...p}
+                      disabled={readOnly}
+                      choices={(refs.data?.categories ?? []).map((c) => ({
+                        value: c.id,
+                        name: c.name,
+                        group: universeName(c.universeId),
+                      }))}
+                      value={form.categoryId}
+                      onChange={(v) => set('categoryId', v)}
+                    />
+                  )}
+                </Field>
                 {text(
                   'code',
                   'Code',
@@ -561,21 +581,21 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
               ) : null}
               <div className="grid gap-4 sm:grid-cols-3">
                 {text('purchasePriceExcl', 'PA HT (€)', { inputMode: 'decimal' })}
-                {text('purchaseVatAmount', 'Montant de TVA (€)', { inputMode: 'decimal' })}
-                {text('purchasePriceIncl', 'PA TTC (€)', { inputMode: 'decimal' })}
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Ces trois montants se saisissent à la main : l’application ne les calcule pas et ne
-                les compare pas entre eux.
-              </p>
-              <div className="grid gap-4 sm:grid-cols-3">
                 {select(
                   'vatRate',
                   'Taux de TVA',
                   VAT_RATES.map((v) => [v, `${Number(v).toLocaleString('fr-FR')} %`]),
                 )}
+                {text('purchaseVatAmount', 'Montant de TVA (€)', { inputMode: 'decimal' })}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {text('purchasePriceIncl', 'PA TTC (€)', { inputMode: 'decimal' })}
                 {text('salePrice', 'Prix de vente TTC (€)', { inputMode: 'decimal' })}
               </div>
+              <p className="text-sm text-muted-foreground">
+                La TVA et le PA TTC se remplissent d’après le PA HT et le taux. Ajustez la TVA d’un
+                centime au plus si la facture l’exige : au-delà, l’enregistrement est refusé.
+              </p>
               <p className="text-sm text-muted-foreground">
                 {perUnit !== null
                   ? `Prix au ${form.unit === 'G' || form.unit === 'KG' ? 'kg' : 'litre'} : ${euro(centsToDecimal(perUnit))}. `
