@@ -250,6 +250,8 @@ export interface ProductDetail {
 export interface CatalogRefs {
   /** The association asks for allergens, ingredients and origin on food (an option). */
   foodInfo: boolean;
+  /** Margin in % on the PA TTC proposed as a sale price on a new sheet (SIG-0006). */
+  suggestedMarginPercent: string;
   universes: { id: string; code: string; name: string; sort: number }[];
   categories: {
     id: string;

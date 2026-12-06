@@ -78,7 +78,7 @@ function SettingCard<K extends SettingKey>({
       )
         await queryClient.invalidateQueries({ queryKey: ['branding'] });
       // The product sheet and the list read this option with the catalogue references.
-      if (settingKey === 'catalog.foodInfo')
+      if (settingKey === 'catalog.foodInfo' || settingKey === 'catalog.suggestedMargin')
         await queryClient.invalidateQueries({ queryKey: ['catalog-refs'] });
     },
   });
@@ -621,6 +621,31 @@ export function SettingsPage() {
                 Demander et afficher les allergènes et les ingrédients
               </Label>
             </div>
+          )}
+        </SettingCard>
+
+        <SettingCard
+          settingKey="catalog.suggestedMargin"
+          title="Marge proposée sur un nouveau produit"
+          description="À la création d’un produit, la fiche propose en gris un prix de vente TTC égal au PA TTC augmenté de ce pourcentage. C’est une simple suggestion : le prix n’est enregistré que si on la reprend ou qu’on en saisit un autre."
+          initial={data['catalog.suggestedMargin']}
+        >
+          {(v, set, errors) => (
+            <Field
+              label="Marge (%)"
+              error={errors.percent}
+              hint="Virgule ou point acceptés. 10 par défaut."
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  inputMode="decimal"
+                  className="max-w-40"
+                  value={v.percent}
+                  onChange={(e) => set({ percent: e.target.value })}
+                />
+              )}
+            </Field>
           )}
         </SettingCard>
 

@@ -64,6 +64,13 @@ export const settingSchemas = {
    * net quantity, origin. An option: off, nothing is asked, printed or shown about it.
    */
   'catalog.foodInfo': z.object({ enabled: z.boolean() }),
+  /**
+   * SIG-0006: percentage added to the PA TTC to propose a sale price on a new product sheet
+   * (grey suggestion, never saved by itself). 10 % unless the team changes it.
+   */
+  'catalog.suggestedMargin': z.object({
+    percent: amount.refine((s) => !s.startsWith('-'), 'Un pourcentage positif ou nul est attendu.'),
+  }),
   'pos.defaultFloat': z.object({ amount }),
   // Q4 (open): default is no overdraft (0 €). Flagged in spec §11.3.
   'wallet.overdraftLimit': z.object({
@@ -202,6 +209,7 @@ export const SETTING_DEFAULTS: Settings = {
   },
   'legal.texts': { ...DEFAULT_LEGAL_TEXTS },
   'catalog.foodInfo': { enabled: false },
+  'catalog.suggestedMargin': { percent: '10.00' },
   'pos.defaultFloat': { amount: '0.00' },
   'wallet.overdraftLimit': { amount: '0.00' },
   'pos.sellToNonMembers': { enabled: true },
