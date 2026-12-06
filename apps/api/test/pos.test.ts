@@ -521,6 +521,9 @@ describe('snapshot (R-OFF-02, R-SYNC-06)', () => {
       })
     ).json();
     expect(inc.full).toBe(false);
+    // The database that answers is named, the same one each time (SIG-0010).
+    expect(snap.dbId).toMatch(/^\d+$/);
+    expect(inc.dbId).toBe(snap.dbId);
     expect(inc.products).toHaveLength(0);
     await new Promise((r) => setTimeout(r, 1100));
     await t.db.update(product).set({ salePrice: '2.60' }).where(eq(product.id, p.id));

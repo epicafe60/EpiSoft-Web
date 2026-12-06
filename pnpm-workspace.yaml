@@ -14,6 +14,11 @@ overrides:
   # ExcelJS pins uuid 8, which has a moderate advisory (audit KV2, D02). It only calls v4(), the
   # same in uuid 11, which still loads with require().
   "exceljs>uuid": "^11.1.1"
+  # archiver-utils (ExcelJS) still asks for glob 7, which has the same advisory as 14.0.5 and below
+  # (GHSA-c6wh-w8c3-cv3g). ExcelJS never asks it for a file list: it only writes archives.
+  "archiver-utils>glob": "^14.0.6"
+  # Same for the glob of rimraf, behind unzipper (reading an xlsx never removes files).
+  "rimraf>glob": "^14.0.6"
 # The e-mail editor (Tiptap, built on ProseMirror) is released often and was installed days after a release: the
 # installer of Dependabot refuses a version younger than its minimum age and then fails every update.
 minimumReleaseAgeExclude:

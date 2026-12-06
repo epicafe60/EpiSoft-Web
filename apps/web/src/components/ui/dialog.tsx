@@ -14,6 +14,7 @@ export function Dialog({
   description,
   children,
   className,
+  closeOnBackdrop = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -21,10 +22,14 @@ export function Dialog({
   description?: string;
   children: ReactNode;
   className?: string;
+  /** False for a form: a click beside the window must not lose what was typed. */
+  closeOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Two dialogs can be open at once (a confirmation over a form): each needs its own title id.
   const titleId = useId();
+  // Where the press started: a text selection that ends outside the window is not a click on it.
+  const pressedOnBackdrop = useRef(false);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -36,9 +41,13 @@ export function Dialog({
     <dialog
       ref={ref}
       onClose={onClose}
+      onMouseDown={(e) => {
+        pressedOnBackdrop.current = e.target === ref.current;
+      }}
       onClick={(e) => {
-        // A click on the backdrop (the dialog element itself) closes it.
-        if (e.target === ref.current) onClose();
+        // A click on the backdrop (the dialog element itself), pressed and released there, closes it.
+        if (closeOnBackdrop && pressedOnBackdrop.current && e.target === ref.current) onClose();
+        pressedOnBackdrop.current = false;
       }}
       aria-labelledby={titleId}
       className={cn(

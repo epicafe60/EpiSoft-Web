@@ -21,6 +21,7 @@ import { Dialog } from '@/components/ui/dialog';
 export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={onClose}
       title="Signaler un problème ou une idée"

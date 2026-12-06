@@ -145,16 +145,27 @@ sudo bash -c 'pw=$(sed -n "s#^MIGRATION_DATABASE_URL=postgresql://episoft_owner:
 sudo bash -c 'cd /opt/episoft-web/src && export PATH=/opt/node/bin:$PATH
   set -a; . /etc/episoft/migrate.env; set +a
   export DATABASE_URL="${MIGRATION_DATABASE_URL%/episoft}/episoft_sim"
-  corepack pnpm legacy:migrate --local --config /etc/episoft/legacy.config --dry-run'
+  corepack pnpm --filter @episoft/db legacy --local --config /etc/episoft/legacy.config --dry-run'
 #   relire le rapport dans exports/, puis relancer sans --dry-run
 # reprise des nouveautés (essai, lire le rapport, puis sans --dry-run)
 sudo bash -c 'cd /opt/episoft-web/src && export PATH=/opt/node/bin:$PATH
   set -a; . /etc/episoft/migrate.env; set +a
-  DATABASE_URL="$MIGRATION_DATABASE_URL" corepack pnpm carry-over --from episoft --to episoft_sim --dry-run'
+  DATABASE_URL="$MIGRATION_DATABASE_URL" corepack pnpm --filter @episoft/db carry-over --from episoft --to episoft_sim --dry-run'
 ```
 
 Après la reprise, vérifier que l'envoi des courriels est **désactivé** dans la base neuve (D5) avant de
 démarrer quoi que ce soit dessus.
+
+**Joué sur le serveur le 2026-11-29** : import en 162 s, reprise ensuite, comparaisons identiques à la répétition,
+contrôles à 0 erreur. `/etc/episoft/legacy.config` existe désormais. Rapports dans `/var/lib/episoft/reprise/`.
+
+- Droits : ajouter `grant connect on database episoft_sim to episoft_app, episoft_ro` à la création de la base.
+- **Règles bancaires** : l'import prend désormais le fichier indiqué par `--models FICHIER` (par exemple
+  `/var/lib/episoft/Models.txt`), au lieu de chercher un chemin Windows.
+- **Cagnottes** : les soldes sont ceux recalculés à partir des tickets, sans correction de reprise (décision du
+  2026-12-05). Le rapport d'import liste les foyers qui diffèrent de `ADHSOLDE`, pour le trésorier.
+- **Avant de rouvrir** : relire les réglages de la caisse repris de la base précédente. Le 5/12, « Vente aux
+  non-adhérents » était désactivé et masquait le bouton « Adhésion de passage » (SIG-0011).
 
 ### Étape 5 : contrôle à côté de la production
 
@@ -193,9 +204,12 @@ sudo systemctl start episoft-web
 
 Copier la sauvegarde hors du serveur (le disque externe n'est pas monté à ce jour).
 
-**Ensuite, sur chaque caisse** : vérifier une dernière fois qu'aucune opération n'est en attente, effacer les
-données du site dans le navigateur, se reconnecter, déclarer le poste. Une caisse non remise à zéro garde
-les données de l'ancienne base.
+**Ensuite, sur chaque caisse** : vérifier une dernière fois qu'aucune opération n'est en attente, se
+reconnecter et déclarer le poste. Depuis la version qui nomme la base du serveur (SIG-0010), la caisse recharge
+**d'elle-même** tout son catalogue quand la base change et abandonne ses tickets en cours ; seules les
+opérations déjà enregistrées mais pas envoyées sont gardées (le serveur les refusera si elles nomment des
+produits de l'ancienne base). Sur une caisse plus ancienne que cette version, effacer d'abord les données du
+site dans le navigateur.
 
 ## 7. Contrôles avant de valider
 
@@ -203,7 +217,7 @@ les données de l'ancienne base.
 |---|---|---|
 | Rapport d'import | Comptages égaux à la source, anomalies relues | Oui |
 | Adhérents, foyers, produits, fournisseurs | Mêmes nombres que l'ancien logiciel | Oui |
-| Total des cagnottes et trois foyers choisis par l'équipe | Égaux à l'ancien logiciel (corrections de reprise relues) | Oui |
+| Total des cagnottes et trois foyers choisis par l'équipe | Égaux au recalcul du rapport d'import ; écarts avec `ADHSOLDE` validés par le trésorier | Oui |
 | Ventes et encaissements du dernier mois | Égaux à l'ancien logiciel | Oui |
 | Balance comptable de l'exercice | Équilibrée, soldes comparés | Oui |
 | Stock de dix produits | Égal à l'ancien logiciel | Oui |

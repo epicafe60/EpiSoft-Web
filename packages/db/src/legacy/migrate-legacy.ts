@@ -10,7 +10,7 @@
  * - Runs in a single PostgreSQL transaction; --dry-run rolls it back.
  * - Writes an Excel report (counts and anomalies) into exports/.
  *
- * Usage: pnpm legacy:migrate [--dry-run] [--local | --remote] [--config FILE]
+ * Usage: pnpm legacy:migrate [--dry-run] [--local | --remote] [--config FILE] [--models FILE]
  */
 import ExcelJS from 'exceljs';
 import { eq, isNotNull, sql } from 'drizzle-orm';
@@ -62,6 +62,7 @@ const { values: args } = parseArgs({
     local: { type: 'boolean' },
     remote: { type: 'boolean' },
     config: { type: 'string' },
+    models: { type: 'string' },
   },
 });
 
@@ -91,7 +92,12 @@ try {
     await migrateParams(legacy, tx);
     await migrateLot1(legacy, tx, { counts, issues, sheets });
     await migrateLot2(legacy, tx, { counts, issues, sheets });
-    await migrateLot3(legacy, tx, { counts, issues, sheets });
+    await migrateLot3(
+      legacy,
+      tx,
+      { counts, issues, sheets },
+      args.models ? { modelsFile: args.models } : {},
+    );
     await ensureRegimeHistory(tx);
     // What the imported data still lacks against the rules of the new application.
     await reportCompliance(tx, { counts, issues, sheets });
