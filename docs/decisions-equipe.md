@@ -10,6 +10,8 @@ L'outil ne cherche pas à anticiper tous les scénarios. La boutique a ouvert le
 
 > **Précisé le 2026-11-28 (signalements SIG-0002 et SIG-0005)** : sur la fiche produit, la TVA et le PA TTC se remplissent d'après le PA HT et le taux. La personne peut les ajuster dans la tolérance d'un centime.
 
+> **Précisé le 2026-12-05 (signalement SIG-0013)** : la cagnotte d'un foyer est le solde **recalculé à partir de ses versements et de ses tickets**, pas le solde `ADHSOLDE` de l'ancien logiciel, que l'équipe juge erroné. Le rapport d'import liste les foyers où les deux diffèrent ; le trésorier les valide.
+
 ## Décisions
 
 ### Prix d'achat et TVA : saisis, jamais calculés (REMPLACÉ le 15 novembre 2026, voir ci-dessus et ADR 0016)

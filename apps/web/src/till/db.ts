@@ -100,6 +100,8 @@ export interface MetaValues {
    */
   ticketSeal: { seq: number; hash: string };
   cursor: string | null;
+  /** The database of the server the replicated data comes from (see snapshotPlan). */
+  dbId: string | null;
   lastSnapshotAt: string | null;
   lastPushAt: string | null;
   settings: TillSettings | null;
@@ -124,6 +126,7 @@ const DEFAULTS: MetaValues = {
   deviceSeq: 0,
   ticketSeal: { seq: 0, hash: GENESIS_HASH },
   cursor: null,
+  dbId: null,
   lastSnapshotAt: null,
   lastPushAt: null,
   settings: null,

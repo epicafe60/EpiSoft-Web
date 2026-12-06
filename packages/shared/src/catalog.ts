@@ -85,9 +85,6 @@ export const MEMBER_PAYMENT_PURPOSE_LABELS: Record<MemberPaymentPurpose, string>
 export const MEMBER_PAYMENT_METHODS = ['CASH', 'CHEQUE', 'CARD', 'TRANSFER'] as const;
 export type MemberPaymentMethod = (typeof MEMBER_PAYMENT_METHODS)[number];
 
-/** The comment of the entry that brings a cagnotte back to the balance of the legacy software. */
-export const LEGACY_BALANCE_COMMENT = 'Reprise : solde de l’ancien logiciel';
-
 export const WALLET_ENTRY_KINDS = ['TOPUP', 'PURCHASE', 'REFUND', 'CORRECTION'] as const;
 export type WalletEntryKind = (typeof WALLET_ENTRY_KINDS)[number];
 export const WALLET_ENTRY_KIND_LABELS: Record<WalletEntryKind, string> = {

@@ -101,8 +101,15 @@ export async function buildSnapshot(db: Db, since: Date | null): Promise<Snapsho
     .from(posTab)
     .where(since ? and(gt(posTab.updatedAt, since)) : undefined);
 
+  // Created again with each new database (rebuilt, restored), kept by a rename.
+  const dbId = (
+    await db.execute<{ id: string }>(
+      sql`select oid::text as id from pg_database where datname = current_database()`,
+    )
+  ).rows[0]?.id;
   return {
     cursor,
+    ...(dbId ? { dbId } : {}),
     full: !since,
     serverTime: serverTime.toISOString(),
     products: prodRows.map((p) => ({

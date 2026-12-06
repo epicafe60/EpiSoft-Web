@@ -301,9 +301,38 @@ export interface TillSettings {
   cashierPinRequired?: boolean;
 }
 
+/**
+ * What a till does with a snapshot. The identifiers of the products and the members belong to a
+ * database: when the server answers from another one (rebuilt, restored), what the till holds
+ * points at nothing (« Produit inconnu »), and an incremental refresh would only add to it.
+ */
+export function snapshotPlan(
+  known: string | null | undefined,
+  snap: { dbId?: string | undefined; full: boolean },
+): {
+  /** The answer is incremental but this database is new to the till: ask again, in full. */
+  refetchFull: boolean;
+  /** Empty the replicated data before writing the answer. */
+  reset: boolean;
+  /** Drop the tickets in progress: their lines name products of the other database. */
+  dropDrafts: boolean;
+} {
+  // An older server says nothing: nothing to compare.
+  if (!snap.dbId || snap.dbId === known)
+    return { refetchFull: false, reset: false, dropDrafts: false };
+  return {
+    refetchFull: !snap.full,
+    reset: true,
+    // First time with this version (nothing remembered): the tickets in progress are still good.
+    dropDrafts: !!known,
+  };
+}
+
 export interface Snapshot {
   /** Pass back as `since` for the next incremental refresh. */
   cursor: string;
+  /** The database that answers: it changes when the server's database is rebuilt or restored. */
+  dbId?: string;
   full: boolean;
   serverTime: string;
   products: SnapshotProduct[];

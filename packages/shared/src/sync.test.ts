@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { saleOpSchema, syncOpSchema, syncPushSchema } from './sync';
+import { saleOpSchema, snapshotPlan, syncOpSchema, syncPushSchema } from './sync';
 
 const id = () => crypto.randomUUID();
 const sale = () => ({
@@ -110,5 +110,34 @@ describe('sync operations (R-SYNC)', () => {
     expect(syncPushSchema.safeParse({ deviceId: id(), ops: [sale()] }).success).toBe(true);
     const many = Array.from({ length: 201 }, sale);
     expect(syncPushSchema.safeParse({ deviceId: id(), ops: many }).success).toBe(false);
+  });
+});
+
+describe('snapshotPlan: a server database the till does not know', () => {
+  it('changes nothing while the database is the one the till knows, or the server does not say', () => {
+    const none = { refetchFull: false, reset: false, dropDrafts: false };
+    expect(snapshotPlan('db-1', { dbId: 'db-1', full: false })).toEqual(none);
+    expect(snapshotPlan('db-1', { full: false })).toEqual(none);
+  });
+
+  it('starts again from the whole database when it is another one', () => {
+    // Incremental answer from another database: ask again for everything, drop the tickets in progress.
+    expect(snapshotPlan('db-1', { dbId: 'db-2', full: false })).toEqual({
+      refetchFull: true,
+      reset: true,
+      dropDrafts: true,
+    });
+    // The answer is already complete (first refresh): no second request.
+    expect(snapshotPlan('db-1', { dbId: 'db-2', full: true })).toMatchObject({
+      refetchFull: false,
+    });
+  });
+
+  it('keeps the tickets in progress the first time this version meets a server', () => {
+    expect(snapshotPlan(null, { dbId: 'db-1', full: false })).toEqual({
+      refetchFull: true,
+      reset: true,
+      dropDrafts: false,
+    });
   });
 });

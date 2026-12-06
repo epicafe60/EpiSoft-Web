@@ -1,12 +1,6 @@
 import { and, eq, inArray, isNotNull, like, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import {
-  centsToDecimal,
-  cleanText,
-  formatSaleNumber,
-  LEGACY_BALANCE_COMMENT,
-  membershipEnd,
-} from '@episoft/shared';
+import { centsToDecimal, cleanText, formatSaleNumber, membershipEnd } from '@episoft/shared';
 import type { Tx } from '../index';
 import * as s from '../schema';
 import { importOptions } from './options';
@@ -919,6 +913,9 @@ async function migrateTickets(src: LegacySource, tx: Tx, r: Report) {
   });
 }
 
+/** The comment of the entries added by the import of 2026-11-29, removed by the next one. */
+const REMOVED_ALIGNMENT_COMMENT = 'Reprise : solde de l’ancien logiciel';
+
 // --- Cagnotte reconciliation (anomaly C2, §9.1 step 3) ----------------------------------------
 
 async function reconcile(src: LegacySource, tx: Tx, r: Report) {
@@ -935,16 +932,13 @@ async function reconcile(src: LegacySource, tx: Tx, r: Report) {
               WHERE m.MBREREF = a.ADHID) cag
        FROM epicafe.adherents a WHERE a.ADHID <> 0 ORDER BY a.ADHID`,
   );
-  // The alignment of an earlier run is done again from the history as it is now.
+  // The version of 2026-11-29 added one entry per household to match ADHSOLDE: the balances of
+  // the tickets are the right ones (treasurer, 2026-12-05), so those entries are taken away.
   await tx.execute(
-    sql`delete from app.wallet_entry where kind = 'CORRECTION' and created_by is null and comment = ${LEGACY_BALANCE_COMMENT}`,
+    sql`delete from app.wallet_entry where kind = 'CORRECTION' and created_by is null and comment = ${REMOVED_ALIGNMENT_COMMENT}`,
   );
   const balances = await tx
-    .select({
-      id: s.household.id,
-      legacy: s.household.legacyAdhid,
-      balance: s.householdBalance.balance,
-    })
+    .select({ legacy: s.household.legacyAdhid, balance: s.householdBalance.balance })
     .from(s.household)
     .innerJoin(s.householdBalance, eq(s.householdBalance.householdId, s.household.id))
     .where(
@@ -954,7 +948,6 @@ async function reconcile(src: LegacySource, tx: Tx, r: Report) {
       ),
     );
   const by = new Map(balances.map((b) => [b.legacy!, b.balance]));
-  const households = new Map(balances.map((b) => [b.legacy!, b.id]));
   const rows = legacy.map((l) => {
     const old = legacyCents(l.ADHSOLDE);
     const now = legacyCents(by.get(l.ADHID) ?? 0);
@@ -970,37 +963,20 @@ async function reconcile(src: LegacySource, tx: Tx, r: Report) {
       walletDiff: centsToDecimal(cag - debits),
     };
   });
-  // The legacy software prevails (decision of 2026-11-29): one visible entry per household brings
-  // the balance rebuilt from the tickets back to ADHSOLDE. The history is not rewritten.
-  const adjustments = legacy.flatMap((l) => {
-    const householdId = households.get(l.ADHID);
-    const cents = legacyCents(l.ADHSOLDE) - legacyCents(by.get(l.ADHID) ?? 0);
-    return householdId && cents !== 0 ? [{ householdId, cents }] : [];
-  });
-  if (adjustments.length)
-    await tx.insert(s.walletEntry).values(
-      adjustments.map((a) => ({
-        householdId: a.householdId,
-        amount: centsToDecimal(a.cents),
-        kind: 'CORRECTION' as const,
-        comment: LEGACY_BALANCE_COMMENT,
-      })),
-    );
-  const total = adjustments.reduce((sum, a) => sum + a.cents, 0);
-  const c2 = rows.filter((x) => x.walletDiff !== '0.00').length;
+  const off = rows.filter((x) => x.balanceDiff !== '0.00' || x.walletDiff !== '0.00');
   r.counts.push({
     table: 'cagnotte',
     source: legacy.length,
-    migrated: legacy.length,
-    note: `soldes de l’ancien logiciel ; ${adjustments.length} correction(s) visible(s), total ${centsToDecimal(total)} € ; ${c2} foyer(s) où tickets et débits 01011 diffèrent, à voir avec le trésorier (§9.2)`,
+    migrated: legacy.length - off.length,
+    note: `soldes recalculés à partir des tickets ; ${off.length} foyer(s) diffèrent de ADHSOLDE, à valider par le trésorier (§9.2)`,
   });
   r.sheets.push({
     name: 'Cagnottes',
     columns: [
       { header: 'Foyer (ADHID)', key: 'household', width: 12 },
       { header: 'ADHSOLDE EpiSoft', key: 'adhsolde', width: 16 },
-      { header: 'Solde recalculé', key: 'balance', width: 16 },
-      { header: 'Écart corrigé', key: 'balanceDiff', width: 14 },
+      { header: 'Solde recalculé (repris)', key: 'balance', width: 16 },
+      { header: 'Écart de solde', key: 'balanceDiff', width: 14 },
       { header: 'Payé par cagnotte (tickets)', key: 'ticketsWallet', width: 24 },
       { header: 'Débits 01011', key: 'debits01011', width: 14 },
       { header: 'Tickets − débits (C2)', key: 'walletDiff', width: 20 },

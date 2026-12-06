@@ -70,3 +70,31 @@ test('SIG-0002 and SIG-0004: the shelf is typed, the VAT and the PA TTC fill the
   );
   expect(rows).toEqual([{ shelf: `Épices ${code}`, vat: '0.17', incl: '3.32' }]);
 });
+
+test('SIG-0012: the report window keeps what was typed when a click or a selection ends beside it', async ({
+  page,
+}) => {
+  await login(page, USERS.admin);
+  await page.goto('/membres');
+  await page.getByRole('button', { name: 'Signaler un problème' }).first().click();
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByLabel('Ce qui se passe, et ce que vous attendiez');
+  await field.fill('Un long texte que personne ne veut perdre.');
+
+  // A selection that starts in the field and ends outside the window.
+  const box = (await field.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(3, 3, { steps: 5 });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+
+  // A plain click beside the window.
+  await page.mouse.click(3, 3);
+  await expect(dialog).toBeVisible();
+  await expect(field).toHaveValue('Un long texte que personne ne veut perdre.');
+
+  // The close button and Escape still close it.
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await expect(dialog).toBeHidden();
+});

@@ -2,6 +2,7 @@ import {
   registerNumber,
   sealOp,
   shouldDropSession,
+  snapshotPlan,
   type SealedOp,
   type Snapshot,
   type SyncOp,
@@ -343,10 +344,17 @@ export class SyncEngine {
         : {}),
     }).toString();
     try {
-      const snap = await api.get<Snapshot>(`/sync/snapshot${query ? `?${query}` : ''}`);
+      let snap = await api.get<Snapshot>(`/sync/snapshot${query ? `?${query}` : ''}`);
+      const plan = snapshotPlan(await getMeta('dbId', this.db), snap);
+      // Another database than the one the till knows: start again from the whole of it.
+      if (plan.refetchFull) {
+        const { since: _since, ...whole } = Object.fromEntries(new URLSearchParams(query));
+        snap = await api.get<Snapshot>(`/sync/snapshot?${new URLSearchParams(whole)}`);
+      }
       await this.db.transaction(
         'rw',
         [
+          this.db.drafts,
           this.db.products,
           this.db.members,
           this.db.households,
@@ -355,11 +363,13 @@ export class SyncEngine {
           this.db.meta,
         ],
         async () => {
-          if (snap.full) {
+          if (snap.full || plan.reset) {
             await this.db.products.clear();
             await this.db.members.clear();
             await this.db.posTabs.clear();
           }
+          if (plan.dropDrafts) await this.db.drafts.clear();
+          if (snap.dbId) await setMeta('dbId', snap.dbId, this.db);
           await this.db.products.bulkPut(snap.products);
           await this.db.members.bulkPut(snap.members);
           await this.db.households.clear();

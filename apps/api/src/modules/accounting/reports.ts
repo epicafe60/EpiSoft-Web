@@ -35,7 +35,6 @@ import {
   reportQuerySchema,
   situation,
   type Section,
-  LEGACY_BALANCE_COMMENT,
 } from '@episoft/shared';
 import type { Config } from '../../config';
 import { toShopDate, tzSql } from '../../lib/dates';
@@ -180,8 +179,6 @@ export const reportRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> = a
             isNull(walletEntry.paymentId),
             isNull(walletEntry.cancelsEntryId),
             inArray(walletEntry.kind, ['PURCHASE', 'CORRECTION']),
-            // The balances taken over from the legacy software are not an operation of the period.
-            sql`${walletEntry.comment} is distinct from ${LEGACY_BALANCE_COMMENT}`,
             sql`(${walletEntry.at} at time zone ${tzSql()})::date between ${q.from}::date and ${q.to}::date`,
           ),
         );

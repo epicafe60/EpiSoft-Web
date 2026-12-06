@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SyncOp } from '@episoft/shared';
-import { setMeta, TillDb } from './db';
+import { getMeta, setMeta, TillDb } from './db';
 
 // Audit KV2, C06: an operation sent is dated with the server's time, never with the till's clock
 // (a till ahead of time used to count again a purchase the snapshot already included).
@@ -89,5 +89,66 @@ describe('SyncEngine online state', () => {
     let online: boolean | null = null;
     engine.subscribe((s) => (online = s.online));
     expect(online).toBe(true);
+  });
+});
+
+describe('SyncEngine.refresh after the server database was rebuilt (SIG-0010)', () => {
+  const product = (id: string) => ({ id, code: id, name: id, status: 'ACTIVE' }) as never;
+  const answer = (over: object) => ({
+    cursor: '2026-12-02T18:00:00.000Z',
+    full: true,
+    serverTime: '2026-12-02T18:00:01.000Z',
+    dbId: 'db-new',
+    products: [product('new-1')],
+    members: [],
+    households: [],
+    membershipTypes: [],
+    posTabs: [],
+    settings: { openSessions: [] },
+    ...over,
+  });
+  async function staleTill(known: string | null) {
+    const db = new TillDb(`stale-${Math.random()}`);
+    await db.products.bulkPut([product('old-1'), product('old-2')]);
+    await db.drafts.put({ id: 'draft-1', parked: false, updatedAt: 'x', lines: [] } as never);
+    await setMeta('cursor', '2026-11-29T18:00:00.000Z', db);
+    await setMeta('dbId', known, db);
+    return db;
+  }
+
+  it('takes the whole catalogue of the new database and drops what pointed at the old one', async () => {
+    const db = await staleTill('db-old');
+    // First answer: incremental, from the other database. Second: the whole of it.
+    get
+      .mockResolvedValueOnce(answer({ full: false, products: [product('new-1')] }))
+      .mockResolvedValueOnce(answer({ products: [product('new-1'), product('new-2')] }));
+    expect(await new SyncEngine(db).refresh()).toBe(true);
+    expect((await db.products.toArray()).map((p) => p.id).sort()).toEqual(['new-1', 'new-2']);
+    expect(await db.drafts.count()).toBe(0);
+    expect(await getMeta('dbId', db)).toBe('db-new');
+    expect(String(get.mock.calls[0]![0])).toContain('since=');
+    expect(String(get.mock.calls[1]![0])).not.toContain('since=');
+  });
+
+  it('keeps the tickets in progress when it only learns which database it talks to', async () => {
+    const db = await staleTill(null);
+    get
+      .mockResolvedValueOnce(answer({ full: false }))
+      .mockResolvedValueOnce(answer({ products: [product('new-1')] }));
+    await new SyncEngine(db).refresh();
+    expect((await db.products.toArray()).map((p) => p.id)).toEqual(['new-1']);
+    expect(await db.drafts.count()).toBe(1);
+  });
+
+  it('still adds to what it holds while the database is the same', async () => {
+    const db = await staleTill('db-new');
+    get.mockResolvedValueOnce(answer({ full: false, products: [product('new-1')] }));
+    await new SyncEngine(db).refresh();
+    expect((await db.products.toArray()).map((p) => p.id).sort()).toEqual([
+      'new-1',
+      'old-1',
+      'old-2',
+    ]);
+    expect(get).toHaveBeenCalledTimes(1);
   });
 });
