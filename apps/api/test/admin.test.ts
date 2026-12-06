@@ -29,6 +29,8 @@ describe('settings (R-ADM-01)', () => {
     const { headers, admin } = await adminHeaders();
     const initial = await t.app.inject({ url: '/api/v1/settings', headers });
     expect(initial.json()['pos.defaultFloat']).toEqual({ amount: '0.00' });
+    // SIG-0006: 10 % unless the team changes it.
+    expect(initial.json()['catalog.suggestedMargin']).toEqual({ percent: '10.00' });
 
     const bad = await t.app.inject({
       method: 'PUT',

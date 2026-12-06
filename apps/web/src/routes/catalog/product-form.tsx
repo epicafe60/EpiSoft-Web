@@ -1,4 +1,9 @@
-import { hasAnyRole, sellsBelowCost, fillPurchaseAmounts } from '@episoft/shared';
+import {
+  hasAnyRole,
+  sellsBelowCost,
+  fillPurchaseAmounts,
+  suggestedSalePriceCents,
+} from '@episoft/shared';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useDeferredValue, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
@@ -171,6 +176,12 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
         )
       : null;
   const margin = sale && incl ? ((sale - Math.round(incl * 100)) / sale) * 100 : null;
+  // SIG-0006: while the sale price is empty, the PA TTC gives a grey suggestion (margin set in Paramètres).
+  const marginPercent = refs.data?.suggestedMarginPercent ?? '10.00';
+  const suggested =
+    !form.salePrice.trim() && incl !== null
+      ? suggestedSalePriceCents(Math.round(incl * 100), marginPercent)
+      : null;
   const belowCost = sale !== null && incl !== null && sellsBelowCost(sale, Math.round(incl * 100));
 
   const text = (
@@ -590,7 +601,28 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
                 {text('purchasePriceIncl', 'PA TTC (€)', { inputMode: 'decimal' })}
-                {text('salePrice', 'Prix de vente TTC (€)', { inputMode: 'decimal' })}
+                {text(
+                  'salePrice',
+                  'Prix de vente TTC (€)',
+                  {
+                    inputMode: 'decimal',
+                    ...(suggested !== null ? { placeholder: centsToDecimal(suggested) } : {}),
+                  },
+                  suggested !== null
+                    ? `Proposé : ${euro(centsToDecimal(suggested))} (PA TTC + ${Number(marginPercent).toLocaleString('fr-FR')} %).`
+                    : undefined,
+                )}
+                {suggested !== null && !readOnly ? (
+                  <div className="flex items-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => set('salePrice', centsToDecimal(suggested))}
+                    >
+                      Utiliser ce prix
+                    </Button>
+                  </div>
+                ) : null}
               </div>
               <p className="text-sm text-muted-foreground">
                 La TVA et le PA TTC se remplissent d’après le PA HT et le taux. Ajustez la TVA d’un

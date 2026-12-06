@@ -10,6 +10,7 @@ import {
   purchasePriceFlag,
   recordedTime,
   sellsBelowCost,
+  suggestedSalePriceCents,
   sessionDayStale,
   silentDevices,
   similarNames,
@@ -380,5 +381,20 @@ describe('recordedTime (M3: the server does not believe a date in the future)', 
     const inAHalfHour = new Date(now.getTime() + 30 * 60_000);
     expect(recordedTime(inAHalfHour, now, opened, t).problem).toBeNull();
     expect(recordedTime(inAHalfHour, now, opened).problem).toBe('FUTURE');
+  });
+});
+
+describe('suggestedSalePriceCents (SIG-0006)', () => {
+  it('adds the margin to the PA TTC, rounded to the cent', () => {
+    expect(suggestedSalePriceCents(200, '10.00')).toBe(220);
+    expect(suggestedSalePriceCents(333, '10.00')).toBe(366);
+    expect(suggestedSalePriceCents(200, '2.50')).toBe(205);
+    expect(suggestedSalePriceCents(200, '0.00')).toBe(200);
+  });
+
+  it('proposes nothing without a usable PA TTC or margin', () => {
+    expect(suggestedSalePriceCents(null, '10.00')).toBeNull();
+    expect(suggestedSalePriceCents(0, '10.00')).toBeNull();
+    expect(suggestedSalePriceCents(200, 'abc')).toBeNull();
   });
 });

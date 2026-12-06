@@ -1,3 +1,4 @@
+import { parseAmountToCents } from './money';
 import { inclFromExcl4 } from './supplies';
 import { normalizeSearch } from './text';
 import { shopFormat } from './timezone';
@@ -306,6 +307,20 @@ export function purchasePriceFlag(
 /** True when the selling price (TTC, cents) is below the purchase price (TTC, cents). */
 export function sellsBelowCost(salePriceCents: number, purchaseInclCents: number | null): boolean {
   return purchaseInclCents !== null && purchaseInclCents > 0 && salePriceCents < purchaseInclCents;
+}
+
+/**
+ * SIG-0006: sale price proposed for a purchase price incl. VAT, with a margin of `percent` % (a
+ * decimal string such as "10.00") on that price, rounded to the cent. Null without a usable PA TTC.
+ */
+export function suggestedSalePriceCents(
+  purchaseInclCents: number | null,
+  percent: string,
+): number | null {
+  const hundredths = parseAmountToCents(percent);
+  if (purchaseInclCents === null || purchaseInclCents <= 0 || hundredths === null || hundredths < 0)
+    return null;
+  return Math.round((purchaseInclCents * (10_000 + hundredths)) / 10_000);
 }
 
 export interface PriceChange {

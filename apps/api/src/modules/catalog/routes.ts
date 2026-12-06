@@ -34,6 +34,7 @@ import {
 import type { Config } from '../../config';
 import { audit } from '../../lib/audit';
 import { toShopDate } from '../../lib/dates';
+import { loadSettings } from '../admin/settings-store';
 import { foodInfoEnabled } from './food-info';
 import { badRequest, conflict, notFound } from '../../lib/problem';
 import { fold } from '../members/routes';
@@ -59,6 +60,8 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> = 
   app.get('/catalog/refs', readers, async () => ({
     // Whether the sheet asks for allergens, ingredients and origin (an option).
     foodInfo: await foodInfoEnabled(db),
+    // Margin (%) on the PA TTC for the grey sale-price suggestion on the sheet (SIG-0006).
+    suggestedMarginPercent: (await loadSettings(db))['catalog.suggestedMargin'].percent,
     universes: await db.select().from(universe).orderBy(universe.sort, universe.code),
     categories: await db.select().from(category).orderBy(category.sort, category.code),
     suppliers: await db
