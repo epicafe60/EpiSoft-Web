@@ -501,3 +501,30 @@ describe('a supplier paid « à réception fin de mois » (R-FAC-01)', () => {
     );
   });
 });
+
+describe('a shop receipt keyed in including VAT (SIG-0026, R-TVA-02)', () => {
+  it('keeps the TTC of the line to the cent, computes HT and VAT from it, and the invoice compares to it', async () => {
+    const { s, p1 } = await setup();
+    // 2 pots at 3.00 TTC the pot, 5.5 %: 6.00 TTC, HT 5.69, VAT 0.31.
+    const made = await post('/api/v1/receipts', {
+      supplierId: s.id,
+      lines: [
+        { orderLineId: null, productId: p1.id, qty: '2', unitPriceExcl: '9', lineIncl: '6.00' },
+      ],
+    });
+    expect(made.statusCode, made.body).toBe(200);
+    const r = (await get(`/api/v1/receipts/${made.json().id}`)).json();
+    expect(r).toMatchObject({ totalExcl: '5.69', totalVat: '0.31', totalIncl: '6.00' });
+    // The unit price excl. VAT is the HT of the line over the quantity, not what the screen guessed.
+    expect(r.lines[0]).toMatchObject({ unitPriceExcl: '2.8450', lineIncl: '6.00' });
+
+    // Keyed in excl. VAT as before: the TTC of the line follows from it.
+    const old = await post('/api/v1/receipts', {
+      supplierId: s.id,
+      lines: [{ orderLineId: null, productId: p1.id, qty: '10', unitPriceExcl: '5' }],
+    });
+    expect((await get(`/api/v1/receipts/${old.json().id}`)).json()).toMatchObject({
+      totalIncl: '52.75',
+    });
+  });
+});

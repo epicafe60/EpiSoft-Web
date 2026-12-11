@@ -68,6 +68,8 @@ const allergenList = z
 /** The fields of a product sheet that carry the food information. */
 export const foodInfoFields = {
   isFood: z.boolean().default(false),
+  /** Lot and best-before date printed on the pack by the supplier (SIG-0015). */
+  lotPrinted: z.boolean().default(true),
   ingredients: z
     .string()
     .trim()

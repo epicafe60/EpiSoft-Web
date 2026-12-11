@@ -19,6 +19,8 @@ overrides:
   "archiver-utils>glob": "^14.0.6"
   # Same for the glob of rimraf, behind unzipper (reading an xlsx never removes files).
   "rimraf>glob": "^14.0.6"
+  # Zip Slip in unzipper <= 0.12.3 (GHSA-2756-j7rr-9464), behind ExcelJS: 0.12.4 is the patched version.
+  "exceljs>unzipper": "^0.12.4"
 # The e-mail editor (Tiptap, built on ProseMirror) is released often and was installed days after a release: the
 # installer of Dependabot refuses a version younger than its minimum age and then fails every update.
 minimumReleaseAgeExclude:

@@ -59,9 +59,8 @@ test('SIG-0002 and SIG-0004: the shelf is typed, the VAT and the PA TTC fill the
   await page.getByLabel('PA HT (€)').fill('3,15');
   await expect(page.getByLabel('Montant de TVA (€)')).toHaveValue('0.1733');
   await expect(page.getByLabel('PA TTC (€)')).toHaveValue('3.3233');
-  // Adjusted to the invoice: the PA TTC follows.
-  await page.getByLabel('Montant de TVA (€)').fill('0,17');
-  await expect(page.getByLabel('PA TTC (€)')).toHaveValue('3.32');
+  // The VAT is computed, never typed (owner decision of 2026-12-11).
+  await expect(page.getByLabel('Montant de TVA (€)')).not.toBeEditable();
   await page.getByLabel('Prix de vente TTC (€)').fill('4,00');
   await page.getByRole('button', { name: 'Créer le produit' }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();

@@ -454,11 +454,10 @@ export const memberRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> = a
           // Deactivation closes the member's sessions at once.
           await tx.delete(session).where(eq(session.memberId, before.id));
         }
-        const [after] = await tx
-          .update(member)
-          .set(set)
-          .where(eq(member.id, before.id))
-          .returning();
+        // A save with nothing to write (the sheet was not changed) is not an error.
+        const [after] = Object.keys(set).length
+          ? await tx.update(member).set(set).where(eq(member.id, before.id)).returning()
+          : [before];
         const changed = Object.keys(set) as (keyof typeof before)[];
         const nowAsked: [ConsentPurpose, boolean | undefined][] = [
           ['NEWSLETTER', newsletter],

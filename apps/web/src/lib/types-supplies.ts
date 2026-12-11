@@ -124,6 +124,9 @@ export interface OrderDetail {
     purchasePriceExcl: string | null;
     stockQty: string;
     totalExcl: string;
+    /** Food product whose supplier prints no lot or date on the pack: the lot is automatic. */
+    isFood: boolean;
+    lotPrinted: boolean;
   }[];
   receipts: { id: string; number: string; date: string; receivedByName?: string | null }[];
 }

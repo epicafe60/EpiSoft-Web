@@ -1,5 +1,7 @@
 # Plan de mise en production : dernière version et lancement simulé
 
+> **Obsolète depuis le 2026-12-11.** Le propriétaire a décidé que la version web est la référence : il n'y a plus de reprise de l'ancien logiciel ni de bascule de base. La base de production contient des données réelles qui ne sont jamais écrasées, et les changements de schéma s'appliquent en place (migrations Drizzle, toujours après une sauvegarde `pg_dump`). Ce document n'est gardé que pour mémoire.
+
 Rédigé le 2026-11-29. Chaque action sur le serveur demande l'accord du responsable, **à chaque fois**.
 
 ## 1. Objectif

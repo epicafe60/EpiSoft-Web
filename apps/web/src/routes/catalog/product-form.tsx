@@ -37,7 +37,7 @@ import {
   centsToDecimal,
   parseAmountToCents,
 } from '@episoft/shared';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, NothingToSave } from '@/lib/api';
 import { useSavedNotice, type SavedNotice } from '@/lib/saved-notice';
 import { useMe } from '@/lib/auth';
 import { euro } from '@/lib/format';
@@ -133,6 +133,7 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
           ([k, v]) => JSON.stringify(v) !== JSON.stringify((initial as Record<string, unknown>)[k]),
         ),
       );
+      if (!Object.keys(changed).length) throw new NothingToSave();
       return api.patch<{ id: string }>(`/products/${product.id}`, {
         ...changed,
         updatedAt: product.updatedAt,
@@ -395,6 +396,24 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
                     </span>
                   </Label>
                 </div>
+                {form.isFood ? (
+                  <div className="flex items-start gap-2">
+                    <Checkbox
+                      id="lot-printed"
+                      disabled={readOnly}
+                      checked={form.lotPrinted}
+                      onChange={(e) => set('lotPrinted', e.target.checked)}
+                    />
+                    <Label htmlFor="lot-printed" className="font-normal">
+                      Lot et date imprimés sur l’emballage par le fournisseur
+                      <span className="block text-xs text-muted-foreground">
+                        Décochez pour le pain, la boulangerie ou le vrac : à la réception, le lot
+                        est alors créé automatiquement (date de réception et fournisseur) et rien
+                        n’est à saisir.
+                      </span>
+                    </Label>
+                  </div>
+                ) : null}
                 {form.isFood && refs.data?.foodInfo ? (
                   <>
                     <fieldset className="grid gap-2" aria-describedby="allergens-hint">
@@ -597,7 +616,12 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
                   'Taux de TVA',
                   VAT_RATES.map((v) => [v, `${Number(v).toLocaleString('fr-FR')} %`]),
                 )}
-                {text('purchaseVatAmount', 'Montant de TVA (€)', { inputMode: 'decimal' })}
+                {text(
+                  'purchaseVatAmount',
+                  'Montant de TVA (€)',
+                  { inputMode: 'decimal', readOnly: true },
+                  'Calculé : PA HT × taux.',
+                )}
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
                 {text('purchasePriceIncl', 'PA TTC (€)', { inputMode: 'decimal' })}
@@ -625,8 +649,9 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
                 ) : null}
               </div>
               <p className="text-sm text-muted-foreground">
-                La TVA et le PA TTC se remplissent d’après le PA HT et le taux. Ajustez la TVA d’un
-                centime au plus si la facture l’exige : au-delà, l’enregistrement est refusé.
+                La TVA est toujours calculée. Saisissez le PA HT : la TVA et le PA TTC se
+                remplissent. Ou saisissez le PA TTC du ticket de caisse : le PA HT et la TVA s’en
+                déduisent.
               </p>
               <p className="text-sm text-muted-foreground">
                 {perUnit !== null
@@ -681,7 +706,11 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
             </CardContent>
           </Card>
 
-          {save.error && !Object.keys(errors).length ? <Alert>{save.error.message}</Alert> : null}
+          {save.error && !Object.keys(errors).length ? (
+            <Alert variant={save.error instanceof NothingToSave ? 'info' : 'error'}>
+              {save.error.message}
+            </Alert>
+          ) : null}
           {notice?.saved && product ? <Alert variant="success">Produit enregistré.</Alert> : null}
           {Object.keys(errors).length ? (
             <Alert>
@@ -733,6 +762,11 @@ function ProductForm({ product, notice }: { product: ProductDetail | null; notic
                   </label>
                 ) : null}
                 {upload.error ? <Alert>{upload.error.message}</Alert> : null}
+                {upload.isSuccess ? (
+                  <Alert variant="success">
+                    Photo enregistrée : il n’est pas nécessaire de cliquer sur « Enregistrer ».
+                  </Alert>
+                ) : null}
               </CardContent>
             </Card>
             {product.kind === 'GOODS' ? (

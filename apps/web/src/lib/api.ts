@@ -1,6 +1,13 @@
 import { CSRF_HEADER, type Problem } from '@episoft/shared';
 
 /** A failed API call, carrying the problem+json body (spec §8.1). */
+/** The form was saved without any change: nothing is sent, and it is not an error to show in red. */
+export class NothingToSave extends Error {
+  constructor() {
+    super('Aucune modification à enregistrer : la fiche est déjà à jour.');
+  }
+}
+
 export class ApiError extends Error {
   constructor(readonly problem: Problem) {
     super(problem.detail ?? problem.title);

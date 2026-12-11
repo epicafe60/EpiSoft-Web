@@ -1,0 +1,1 @@
+ALTER TABLE "app"."goods_receipt_line" ADD COLUMN "line_incl" numeric(12, 2);

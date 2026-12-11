@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Eye, PackageCheck, Pencil, Send, Trash2 } from 'lucide-react';
 import {
+  fillReceiptAmounts,
   centsToDecimal,
   formatQty,
   inclFromExcl4,
@@ -477,11 +478,33 @@ interface ReceiveLine {
   remaining: string;
   qty: string;
   unitPriceExcl: string;
+  /** SIG-0026: the same price excl. VAT seen from a shop receipt: unit TTC and TTC of the line. */
+  unitPriceIncl: string;
+  lineIncl: string;
+  /** The last amount keyed in was a TTC: the TTC of the line is sent, it is what counts. */
+  keyedIncl: boolean;
   vatRate: string;
   salePrice: string;
   newSalePrice: string;
   bestBefore: string;
   lotNumber: string;
+  /** Food with no lot or date printed on the pack: the lot is created by the server. */
+  autoLot: boolean;
+}
+
+/** A received line whose unit TTC and TTC of the line follow its unit price excl. VAT. */
+function withTtc(l: Omit<ReceiveLine, 'unitPriceIncl' | 'lineIncl' | 'keyedIncl'>): ReceiveLine {
+  return {
+    ...l,
+    unitPriceIncl: '',
+    lineIncl: '',
+    keyedIncl: false,
+    ...fillReceiptAmounts(
+      { qty: l.qty, unitPriceExcl: l.unitPriceExcl, unitPriceIncl: '', lineIncl: '' },
+      'unitPriceExcl',
+      l.vatRate,
+    ),
+  };
 }
 
 /**
@@ -522,7 +545,7 @@ export function ReceiveDialog({
           0,
           parseQtyToMilli(l.qtyOrdered)! - parseQtyToMilli(l.qtyReceived)!,
         );
-        return {
+        return withTtc({
           orderLineId: l.id,
           productId: l.productId,
           name: l.name,
@@ -538,12 +561,35 @@ export function ReceiveDialog({
           newSalePrice: '',
           bestBefore: '',
           lotNumber: '',
-        };
+          autoLot: l.isFood && !l.lotPrinted,
+        });
       }),
     );
   }, [open, order]);
   const set = (i: number, patch: Partial<ReceiveLine>) =>
     setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  /** An amount of the line is keyed in: the other two follow, the VAT being computed (R-TVA-02). */
+  const keyAmount = (
+    i: number,
+    field: 'qty' | 'unitPriceExcl' | 'unitPriceIncl' | 'lineIncl',
+    value: string,
+  ) =>
+    setLines(
+      lines.map((l, j) =>
+        j !== i
+          ? l
+          : {
+              ...l,
+              [field]: value,
+              keyedIncl: field === 'unitPriceIncl' || field === 'lineIncl',
+              ...fillReceiptAmounts(
+                { ...l, [field]: value },
+                field === 'qty' ? 'unitPriceExcl' : field,
+                l.vatRate,
+              ),
+            },
+      ),
+    );
   /** What looks wrong on a line being received: a price that jumped, 0 €, more than ordered. */
   const warningsOf = (l: ReceiveLine): string[] => {
     if ((parseQtyToMilli(l.qty || '0') ?? 0) <= 0) return [];
@@ -597,7 +643,7 @@ export function ReceiveDialog({
               const detail = await api.get<ProductDetail>(`/products/${p.id}`);
               setLines((prev) => [
                 ...prev,
-                {
+                withTtc({
                   orderLineId: null,
                   productId: p.id,
                   name: p.name,
@@ -615,7 +661,8 @@ export function ReceiveDialog({
                   newSalePrice: '',
                   bestBefore: '',
                   lotNumber: '',
-                },
+                  autoLot: detail.isFood && !detail.lotPrinted,
+                }),
               ]);
             }}
           />
@@ -628,8 +675,10 @@ export function ReceiveDialog({
                 <th className="text-right">Attendu</th>
                 <th className="w-24 text-right">Reçu</th>
                 <th className="w-28 text-right">PA HT réel</th>
+                <th className="w-28 text-right">PA TTC réel</th>
+                <th className="w-28 text-right">Total TTC ligne</th>
                 <th className="w-44">Fiche produit</th>
-                <th className="w-44">Lot et DLC (obligatoires pour l’alimentaire)</th>
+                <th className="w-44">Lot et DLC (alimentaire préemballé)</th>
                 <th className="w-44">Nouveau PV</th>
               </tr>
             </thead>
@@ -670,7 +719,7 @@ export function ReceiveDialog({
                         inputMode="decimal"
                         className="text-right"
                         value={l.qty}
-                        onChange={(e) => set(i, { qty: e.target.value })}
+                        onChange={(e) => keyAmount(i, 'qty', e.target.value)}
                       />
                     </td>
                     <td data-label="PA HT réel">
@@ -679,7 +728,25 @@ export function ReceiveDialog({
                         inputMode="decimal"
                         className="text-right"
                         value={l.unitPriceExcl}
-                        onChange={(e) => set(i, { unitPriceExcl: e.target.value })}
+                        onChange={(e) => keyAmount(i, 'unitPriceExcl', e.target.value)}
+                      />
+                    </td>
+                    <td data-label="PA TTC réel">
+                      <Input
+                        aria-label={`PA TTC ${l.name}`}
+                        inputMode="decimal"
+                        className="text-right"
+                        value={l.unitPriceIncl}
+                        onChange={(e) => keyAmount(i, 'unitPriceIncl', e.target.value)}
+                      />
+                    </td>
+                    <td data-label="Total TTC ligne">
+                      <Input
+                        aria-label={`Total TTC ${l.name}`}
+                        inputMode="decimal"
+                        className="text-right"
+                        value={l.lineIncl}
+                        onChange={(e) => keyAmount(i, 'lineIncl', e.target.value)}
                       />
                     </td>
                     <td data-label="Fiche produit" data-wide>
@@ -716,19 +783,27 @@ export function ReceiveDialog({
                       ) : null}
                     </td>
                     <td data-label="Lot et DLC">
-                      <Input
-                        aria-label={`N° de lot ${l.name}`}
-                        placeholder="N° de lot"
-                        className="mb-1"
-                        value={l.lotNumber}
-                        onChange={(e) => set(i, { lotNumber: e.target.value })}
-                      />
-                      <Input
-                        aria-label={`DLC ${l.name}`}
-                        type="date"
-                        value={l.bestBefore}
-                        onChange={(e) => set(i, { bestBefore: e.target.value })}
-                      />
+                      {l.autoLot ? (
+                        <span className="text-xs text-muted-foreground">
+                          Lot automatique (date et fournisseur) : rien à saisir.
+                        </span>
+                      ) : (
+                        <>
+                          <Input
+                            aria-label={`N° de lot ${l.name}`}
+                            placeholder="N° de lot"
+                            className="mb-1"
+                            value={l.lotNumber}
+                            onChange={(e) => set(i, { lotNumber: e.target.value })}
+                          />
+                          <Input
+                            aria-label={`DLC ${l.name}`}
+                            type="date"
+                            value={l.bestBefore}
+                            onChange={(e) => set(i, { bestBefore: e.target.value })}
+                          />
+                        </>
+                      )}
                     </td>
                     <td data-label="Nouveau PV" data-wide>
                       <div className="flex items-center gap-1">
