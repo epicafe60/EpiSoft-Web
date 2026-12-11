@@ -17,7 +17,10 @@ export interface EmailAttachment {
   cid?: string;
 }
 
+export type MailChannel = 'DEFAULT' | 'ORDERS';
+
 export interface OutgoingEmail {
+  channel?: MailChannel;
   to: string;
   subject: string;
   html: string;
@@ -73,8 +76,44 @@ export function smtpOptions(config: Config) {
   };
 }
 
+/**
+ * The account an e-mail leaves from (SIG-0017): the purchase orders have their own when it is
+ * configured, everything else (and the orders without it) uses the common one.
+ */
+export function mailAccount(
+  config: Config,
+  channel: string,
+): { channel: MailChannel; user: string | undefined; pass: string | undefined; from: string } {
+  if (channel === 'ORDERS' && config.SMTP_ORDERS_USER && config.SMTP_ORDERS_PASSWORD)
+    return {
+      channel: 'ORDERS',
+      user: config.SMTP_ORDERS_USER,
+      pass: config.SMTP_ORDERS_PASSWORD,
+      from: config.SMTP_ORDERS_FROM ?? config.SMTP_ORDERS_USER,
+    };
+  return {
+    channel: 'DEFAULT',
+    user: config.SMTP_USER,
+    pass: config.SMTP_PASSWORD,
+    from: config.SMTP_FROM,
+  };
+}
+
 export function startMailer(db: Db, config: Config, log: FastifyBaseLogger): () => void {
-  const transport = config.SMTP_HOST ? nodemailer.createTransport(smtpOptions(config)) : null;
+  const transports = new Map<MailChannel, ReturnType<typeof nodemailer.createTransport>>();
+  const transportOf = (channel: string) => {
+    if (!config.SMTP_HOST) return null;
+    const account = mailAccount(config, channel);
+    let t = transports.get(account.channel);
+    if (!t) {
+      t = nodemailer.createTransport({
+        ...smtpOptions(config),
+        auth: account.user ? { user: account.user, pass: account.pass } : undefined,
+      });
+      transports.set(account.channel, t);
+    }
+    return t;
+  };
 
   let running = false;
   const tick = async () => {
@@ -98,6 +137,7 @@ export function startMailer(db: Db, config: Config, log: FastifyBaseLogger): () 
           .limit(10)
           .for('update', { skipLocked: true });
         for (const mail of batch) {
+          const transport = transportOf(mail.channel);
           if (!transport) {
             // Without SMTP: in development, log the e-mail and mark it handled; otherwise keep it pending.
             if (config.NODE_ENV === 'development') {
@@ -118,7 +158,7 @@ export function startMailer(db: Db, config: Config, log: FastifyBaseLogger): () 
           }
           try {
             await transport.sendMail({
-              from: config.SMTP_FROM,
+              from: mailAccount(config, mail.channel).from,
               to: mail.to,
               subject: mail.subject,
               html: mail.html,

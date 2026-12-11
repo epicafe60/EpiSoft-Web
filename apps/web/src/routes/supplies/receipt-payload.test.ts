@@ -35,6 +35,21 @@ describe('receiptPayload', () => {
   });
 });
 
+describe('receiptPayload: more than expected (SIG-0023)', () => {
+  it('confirms the delivery in addition only on an ordered line that exceeds what is expected', () => {
+    const body = receiptPayload(
+      [
+        line({ orderLineId: 'o1', qty: '9', remaining: '6' }),
+        line({ orderLineId: 'o2', productId: 'p2', qty: '6', remaining: '6' }),
+        line({ orderLineId: null, productId: 'p3', qty: '2', remaining: '—' }),
+      ],
+      '2026-12-11',
+      false,
+    );
+    expect(body.lines.map((l) => l.confirmOver)).toEqual([true, false, false]);
+  });
+});
+
 describe('priceGap', () => {
   it('gives the amount and the percentage against the reference', () => {
     expect(priceGap('1.0000', '1.1')).toEqual({ amount4: 1000, pct: 10 });

@@ -60,3 +60,11 @@ Distinguer les frais des achats de marchandises dans les statistiques et les exp
 - **Livraison différente de la commande (SIG-0023)** : les quantités reçues sont libres, y compris en plus. Le serveur demande une confirmation explicite et met le bon de commande à jour ; lot et DLC se saisissent sur la même ligne.
 - **Adresse d'envoi des bons de commande (SIG-0017)** : un réglage « adresse d'envoi des commandes », positionné sur pro.epicafe@gmail.com. La clé d'envoi doit être fournie au serveur ; les e-mails restent désactivés en production tant que l'équipe ne les réactive pas.
 - **Filtre des adhésions (SIG-0020)** : à préciser avec l'équipe ; proposition de départ : à jour, échue, jamais adhéré, échéance avant une date.
+
+### Mise en œuvre (2026-12-11, suite)
+
+- **Adresse d'envoi des commandes (SIG-0017)** : les bons de commande partent d'une boîte propre, configurée sur le serveur par `SMTP_ORDERS_USER`, `SMTP_ORDERS_PASSWORD` et `SMTP_ORDERS_FROM` (même serveur SMTP que `SMTP_HOST`, mot de passe d'application de la boîte pro.epicafe). Sans ces trois variables, les commandes partent de la boîte commune comme avant. Les mots de passe restent dans `/etc/episoft/api.env`, jamais dans l'écran de réglages.
+- **Livraison en plus (SIG-0023)** : à la réception, une quantité supérieure au reste attendu déclenche l'avertissement « La commande sera mise à jour » ; la case « J'ai vérifié… » vaut confirmation. La quantité commandée de la ligne et les totaux de la commande suivent ce qui a été reçu.
+- **Filtre des adhésions (SIG-0020) et référents (SIG-0014)** sur la liste des membres : adhésion à jour / échue / jamais adhéré, échéance avant une date, référents de foyer seulement. Les filtres des listes membres et produits sont conservés pendant la session (SIG-0018).
+- **Saisie des quantités (SIG-0019)** : un champ numérique sélectionne son contenu quand il prend le focus.
+- **PA TTC sur l'écran de commande (SIG-0026)** : le PA TTC unitaire et le PA HT unitaire se calculent l'un l'autre, la TVA est toujours calculée.

@@ -1,5 +1,5 @@
 import { hasAnyRole } from '@episoft/shared';
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Tag } from 'lucide-react';
@@ -14,6 +14,7 @@ import {
   type ProductStatus,
 } from '@episoft/shared';
 import { api } from '@/lib/api';
+import { usePersistedState } from '@/lib/persisted-state';
 import { useMe } from '@/lib/auth';
 import { euro } from '@/lib/format';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -37,10 +38,10 @@ export function ProductsPage() {
   const me = useMe();
   const canEdit = hasAnyRole(me.roles, ['PRODUITS']);
   const queryClient = useQueryClient();
-  const [q, setQ] = useState('');
-  const [status, setStatus] = useState<ProductStatus | ''>('ACTIVE');
-  const [labels, setLabels] = useState(false);
-  const [supplierId, setSupplierId] = useState('');
+  const [q, setQ] = usePersistedState('products.q', '');
+  const [status, setStatus] = usePersistedState<ProductStatus | ''>('products.status', 'ACTIVE');
+  const [labels, setLabels] = usePersistedState('products.labels', false);
+  const [supplierId, setSupplierId] = usePersistedState('products.supplier', '');
   const query = useDeferredValue(q.trim());
   const { data, error, isPending } = useQuery({
     queryKey: ['products', query, status, labels, supplierId],
