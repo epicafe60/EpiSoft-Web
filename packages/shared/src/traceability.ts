@@ -86,6 +86,15 @@ export function lotNumberProblem(raw: string | null | undefined): string | null 
   return null;
 }
 
+/**
+ * The lot of a product that carries no lot number on its pack (SIG-0015): the day of the receipt
+ * and the supplier. It keeps the traceability one step upstream (règlement CE 178/2002, art. 18)
+ * without anyone typing anything.
+ */
+export function autoLotNumber(receivedOn: string, supplierCode: string): string {
+  return `${receivedOn.replace(/-/g, '')}-${supplierCode}`.slice(0, 60);
+}
+
 export interface LotRequirement {
   lotNumber: string | null;
   bestBefore: string | null;
@@ -97,10 +106,18 @@ export interface LotRequirement {
  * number is enough for them.
  */
 export function receiptLotProblem(
-  product: { name: string; isFood: boolean; kind: string; originFamily: string | null },
+  product: {
+    name: string;
+    isFood: boolean;
+    kind: string;
+    originFamily: string | null;
+    lotPrinted?: boolean;
+  },
   lot: LotRequirement,
 ): string | null {
   if (!product.isFood || product.kind !== 'GOODS') return null;
+  // Nothing is printed on the pack (bread, bakery, loose goods): see `autoLotNumber`.
+  if (product.lotPrinted === false) return null;
   const bad = lotNumberProblem(lot.lotNumber);
   if (bad) return `${product.name} : ${bad[0]!.toLowerCase()}${bad.slice(1)}`;
   if (!lot.bestBefore && product.originFamily !== 'FRUIT_VEG')

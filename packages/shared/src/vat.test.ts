@@ -91,10 +91,19 @@ describe('R-TVA-01: VAT included in the TTC, by rate', () => {
 describe('R-TVA-02: purchase price of a product', () => {
   const p = (excl4: number | null, vat4: number | null, incl4: number | null, rate = '5.50') =>
     purchaseVatProblem({ excl4, vat4, incl4, rate });
-  it('accepts VAT = HT x rate within one cent', () => {
+  it('accepts only the VAT that is computed: HT x rate, to the ten-thousandth', () => {
     expect(p(10_000, 550, 10_550)).toBeNull();
-    expect(p(10_000, 560, 10_560)).toBeNull(); // 1 cent off
     expect(p(10_000, 0, 10_000, '0.00')).toBeNull();
+    // No tolerance any more: one cent off is refused (SIG-0026, owner decision of 2026-12-11).
+    expect(p(10_000, 560, 10_560)).toMatch(/il se calcule/);
+  });
+  it('compares a TTC keyed in in cents to the cent', () => {
+    // 0.9479 HT + 0.0521 VAT = 0.9999: a shop receipt says 1.00.
+    expect(p(9_479, 521, 10_000)).toBeNull();
+    expect(p(9_479, 521, 10_100)).toMatch(/PA TTC doit être égal/);
+    // A TTC with 4 decimals must be exact.
+    expect(p(9_479, 521, 10_000)).toBeNull();
+    expect(p(9_479, 521, 9_999)).toMatch(/PA TTC doit être égal/);
   });
   it('refuses a VAT that does not match the rate', () => {
     expect(p(10_000, 2_000, 12_000)).toMatch(/taux de 5,5 %/);
@@ -102,7 +111,7 @@ describe('R-TVA-02: purchase price of a product', () => {
     expect(p(10_000, 200, 10_200, '0.00')).toMatch(/taux de 0 %/);
   });
   it('refuses HT + VAT different from TTC, and TTC below HT', () => {
-    expect(p(10_000, 550, 10_600)).toMatch(/PA TTC doit être égal/);
+    expect(p(10_000, 550, 10_700)).toMatch(/PA TTC doit être égal/);
     expect(p(10_000, null, 9_000)).toMatch(/inférieur/);
   });
   it('ignores empty fields', () => {

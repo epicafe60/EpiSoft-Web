@@ -229,6 +229,7 @@ export interface ProductDetail {
   eans: string[];
   hasSales: boolean;
   isFood: boolean;
+  lotPrinted: boolean;
   ingredients: string | null;
   allergensDecision: 'NONE' | 'LISTED' | null;
   allergens: Allergen[];

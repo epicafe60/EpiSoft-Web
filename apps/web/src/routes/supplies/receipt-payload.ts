@@ -13,6 +13,9 @@ export interface ReceiveFormLine {
   productId: string;
   qty: string;
   unitPriceExcl: string;
+  /** TTC of the line, sent only when it was keyed in (a shop receipt): it is what counts. */
+  lineIncl?: string;
+  keyedIncl?: boolean;
   bestBefore: string;
   /** Supplier lot number (compulsory for food). */
   lotNumber: string;
@@ -37,6 +40,7 @@ export function receiptPayload(lines: ReceiveFormLine[], date: string, closeOrde
       productId: l.productId,
       qty: l.qty,
       unitPriceExcl: l.unitPriceExcl,
+      lineIncl: l.keyedIncl && l.lineIncl ? l.lineIncl : null,
       bestBefore: l.bestBefore || null,
       lotNumber: l.lotNumber.trim() || null,
       updateProductPrice: l.updateProductPrice === true,

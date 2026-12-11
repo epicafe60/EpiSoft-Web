@@ -351,6 +351,20 @@
       "when": 1795258971462,
       "tag": "0049_fiscal_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797017975622,
+      "tag": "0050_receipt_line_incl",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797023586014,
+      "tag": "0051_product_lot_printed",
+      "breakpoints": true
     }
   ]
 }

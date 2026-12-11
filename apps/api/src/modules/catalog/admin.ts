@@ -268,14 +268,16 @@ export const catalogAdminRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config 
         .leftJoin(supplier, eq(supplier.id, product.supplierId))
         .where(inArray(product.id, req.body.productIds))
         .orderBy(product.name);
-      // A label states what the law requires of the product: no label for a food product whose
-      // allergens, ingredients or origin are missing, nor for a « bio » claim nothing backs.
+      // A label states what the law requires of the product. A food product whose allergens,
+      // ingredients or origin are missing, or a « bio » claim nothing backs, does not stop the
+      // sheet: the label is printed without what is not backed (no allergen line, no organic dot),
+      // and the missing information is returned as warnings (SIG-0016).
       const today = toShopDate(new Date());
       const foodInfo = await foodInfoEnabled(db);
-      const refused: string[] = [];
+      const warnings: string[] = [];
       for (const p of prods) {
         const food = foodInfoProblems(p, { foodInfo })[0];
-        if (food) refused.push(`${p.name} : ${food.message}`);
+        if (food) warnings.push(`${p.name} : ${food.message}`);
         else if ((p.qualities as Quality[]).includes('ORGANIC')) {
           const bio = organicClaimProblem(
             p.supplierName
@@ -288,18 +290,9 @@ export const catalogAdminRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config 
               : null,
             today,
           );
-          if (bio) refused.push(`${p.name} : ${bio}`);
+          if (bio) warnings.push(`${p.name} : ${bio} (étiquette imprimée sans la mention bio)`);
         }
       }
-      if (refused.length)
-        throw badRequest(
-          [
-            `Étiquettes non imprimées, ${refused.length} produit(s) à compléter :`,
-            ...refused.slice(0, 8),
-            ...(refused.length > 8 ? ['…'] : []),
-          ].join(' '),
-          refused.map((m) => ({ path: 'productIds', message: m })),
-        );
       const cols = perPage === 24 ? 3 : 4;
       const rowsPerPage = perPage === 24 ? 8 : 10;
       const pdf = await render(
@@ -413,13 +406,21 @@ export const catalogAdminRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config 
           await audit(tx, req, {
             action: 'product.labels_done',
             entity: 'product',
-            after: { count: req.body.productIds.length, file: 'etiquettes.pdf' },
+            after: {
+              count: req.body.productIds.length,
+              file: 'etiquettes.pdf',
+              ...(warnings.length ? { warnings: warnings.length } : {}),
+            },
           });
         });
-      return reply
-        .header('content-disposition', 'inline; filename="etiquettes.pdf"')
-        .type('application/pdf')
-        .send(pdf);
+      return (
+        reply
+          // The products to complete, for the screen (the PDF is printed all the same).
+          .header('x-label-warnings', encodeURIComponent(JSON.stringify(warnings.slice(0, 20))))
+          .header('content-disposition', 'inline; filename="etiquettes.pdf"')
+          .type('application/pdf')
+          .send(pdf)
+      );
     },
   );
 };

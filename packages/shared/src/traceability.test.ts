@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocateFefo, lotNumberProblem, receiptLotProblem } from './traceability';
+import { allocateFefo, autoLotNumber, lotNumberProblem, receiptLotProblem } from './traceability';
 
 // Règlement CE 178/2002, art. 18: the lots a sale may come from, estimated first expired, first out.
 
@@ -89,6 +89,15 @@ describe('receiptLotProblem', () => {
     expect(receiptLotProblem(food, { lotNumber: null, bestBefore: '2026-12-01' })).toMatch(/lot/);
     expect(receiptLotProblem(food, { lotNumber: 'L1', bestBefore: null })).toMatch(/DLC/);
     expect(receiptLotProblem(food, { lotNumber: 'L1', bestBefore: '2026-12-01' })).toBeNull();
+  });
+  it('asks nothing for a product with no lot printed on the pack, which gets an automatic lot', () => {
+    expect(
+      receiptLotProblem({ ...food, lotPrinted: false }, { lotNumber: null, bestBefore: null }),
+    ).toBeNull();
+    expect(
+      receiptLotProblem({ ...food, lotPrinted: true }, { lotNumber: null, bestBefore: null }),
+    ).toMatch(/lot/);
+    expect(autoLotNumber('2026-12-11', '60077')).toBe('20261211-60077');
   });
   it('lets fresh fruit and vegetables go without a date', () => {
     expect(

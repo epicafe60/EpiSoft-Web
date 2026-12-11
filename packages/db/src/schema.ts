@@ -507,6 +507,12 @@ export const product = app.table(
     posLabel: text('pos_label'),
     /** Food: allergens, ingredients and origin must be filled in (règlement UE 1169/2011). */
     isFood: boolean('is_food').notNull().default(false),
+    /**
+     * The supplier prints a lot number and a best-before date on the pack. False (bread, bakery,
+     * loose goods): the receipt needs neither, a lot is created from the date and the supplier
+     * (SIG-0015, SIG-0025).
+     */
+    lotPrinted: boolean('lot_printed').notNull().default(true),
     ingredients: text('ingredients'),
     /** null: not decided yet; NONE: « aucun allergène déclaré » chosen explicitly; LISTED: see `allergens`. */
     allergensDecision: text('allergens_decision'),
@@ -1149,6 +1155,11 @@ export const goodsReceiptLine = app.table(
       .references(() => product.id),
     qty: qty('qty').notNull(),
     unitPriceExcl: price4('unit_price_excl').notNull(),
+    /**
+     * TTC of the line, in euros, as recorded at reception (SIG-0026): what a shop receipt says, kept
+     * to the cent. Null on the lines received before: their TTC is computed from the unit price.
+     */
+    lineIncl: numeric('line_incl', { precision: 12, scale: 2 }),
     vatRate: numeric('vat_rate', { precision: 5, scale: 2 }).notNull(),
     orderLineId: uuid('order_line_id').references(() => purchaseOrderLine.id, {
       onDelete: 'set null',

@@ -37,6 +37,7 @@ export * from './sales-periods';
 export * from './expiry';
 export * from './stats';
 export * from './supplies';
+export * from './receipt-amounts';
 export * from './supplies-forms';
 export * from './table-export';
 export * from './sync';

@@ -365,11 +365,12 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> = 
             Number(fields.purchasePriceIncl ?? 0) !== Number(before.purchasePriceIncl ?? 0));
         if (fields.salePrice !== undefined && Number(fields.salePrice) !== Number(before.salePrice))
           set.labelPending = true;
-        const [after] = await tx
-          .update(product)
-          .set(set)
-          .where(eq(product.id, before.id))
-          .returning();
+        // Nothing but the barcodes changed (or nothing at all): there is no column to write, and
+        // an empty update is an error for the database layer. A barcode change still dates the sheet.
+        if (!Object.keys(set).length && eans) set.updatedAt = new Date();
+        const [after] = Object.keys(set).length
+          ? await tx.update(product).set(set).where(eq(product.id, before.id)).returning()
+          : [before];
         if (eans) {
           await assertFreeEans(tx, eans, before.id);
           await tx.delete(productBarcode).where(eq(productBarcode.productId, before.id));

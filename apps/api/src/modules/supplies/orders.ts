@@ -35,8 +35,13 @@ import {
   purchaseAmountsFromExcl,
   purchasePriceFlag,
   purchasePricesProblem,
+  price4ToDecimal,
+  receiptAmountsFromUnitExcl,
   receiptCorrectionSchema,
+  receiptLineAmounts,
+  autoLotNumber,
   receiptLotProblem,
+  receiptTotals,
   receiptSchema,
   suggestedOrderQtyMilli,
   formatQty,
@@ -182,6 +187,8 @@ export async function orderDetail(db: Db | Tx, id: string) {
       salePrice: product.salePrice,
       purchasePriceExcl: product.purchasePriceExcl,
       stockQty: product.stockQty,
+      isFood: product.isFood,
+      lotPrinted: product.lotPrinted,
     })
     .from(purchaseOrderLine)
     .innerJoin(product, eq(product.id, purchaseOrderLine.productId))
@@ -292,6 +299,14 @@ export async function orderPdf(db: Db | Tx, id: string): Promise<Buffer> {
   return render((doc) => drawOrderSheet(doc, prepareOrderSheet(sheet, config)));
 }
 
+async function supplierCode(tx: Tx, supplierId: string): Promise<string> {
+  const [s] = await tx
+    .select({ code: supplier.code })
+    .from(supplier)
+    .where(eq(supplier.id, supplierId));
+  return s?.code ?? 'FOURN';
+}
+
 export interface ReceiptInput {
   supplierId: string;
   orderId: string | null;
@@ -302,6 +317,8 @@ export interface ReceiptInput {
     productId: string;
     qty: string;
     unitPriceExcl: string;
+    /** TTC of the line when keyed in from a shop receipt: the unit price excl. VAT follows. */
+    lineIncl?: string | null;
     bestBefore?: string | null;
     lotNumber?: string | null;
     /** Only a line that asks for it updates the product sheet (PA HT, VAT, PA TTC). */
@@ -363,9 +380,17 @@ export async function recordReceipt(
       ),
     );
   const byId = new Map(prods.map((p) => [p.id, p]));
-  for (const [i, l] of input.lines.entries()) {
-    const p = byId.get(l.productId);
+  for (const [i, keyed] of input.lines.entries()) {
+    const p = byId.get(keyed.productId);
     if (!p) throw badRequest('Produit inconnu.');
+    // R-TVA-02: the amounts of the line come from one calculation. A TTC keyed in (shop receipt)
+    // is kept to the cent and gives the unit price excl. VAT; otherwise the TTC follows from it.
+    const amounts = receiptLineAmounts(keyed, p.vatRate);
+    if (!amounts)
+      throw badRequest(`${p.name} : montant de la ligne invalide.`, [
+        { path: `lines.${i}.unitPriceExcl`, message: 'Montant invalide.' },
+      ]);
+    const l = { ...keyed, unitPriceExcl: price4ToDecimal(amounts.unitExcl4) };
     // The purchase price is about to be replaced: say so when it jumps, or when it is 0.
     const nextPrice4 = parsePrice4(l.unitPriceExcl)!;
     if (nextPrice4 === 0) warnings.push(`${p.name} : prix d’achat à 0 €.`);
@@ -417,17 +442,25 @@ export async function recordReceipt(
         productId: p.id,
         qty: l.qty,
         unitPriceExcl: l.unitPriceExcl,
+        lineIncl: centsToDecimal(amounts.lineInclCents),
         vatRate: p.vatRate,
         orderLineId: l.orderLineId,
       })
       .returning({ id: goodsReceiptLine.id });
-    if (p.kind === 'GOODS' && l.lotNumber?.trim())
+    // Nothing printed on the pack (bread, bakery, loose goods): the lot is the day and the supplier.
+    const typedLot = l.lotNumber?.trim() || null;
+    const lotNumber =
+      typedLot ??
+      (p.kind === 'GOODS' && p.isFood && !p.lotPrinted
+        ? autoLotNumber(input.date, await supplierCode(tx, input.supplierId))
+        : null);
+    if (p.kind === 'GOODS' && lotNumber)
       await tx.insert(productLot).values({
         productId: p.id,
         supplierId: input.supplierId,
         receiptId: r!.id,
         receiptLineId: line!.id,
-        lotNumber: l.lotNumber.trim(),
+        lotNumber,
         bestBefore: l.bestBefore ?? null,
         qty: l.qty,
         receivedOn: input.date,
@@ -456,21 +489,21 @@ export async function recordReceipt(
     // (R-PRD-05 history, R-PRD-06 labels). The three amounts stay coherent with the VAT rate.
     const newSale = input.newSalePrices[p.id];
     const pvChanged = newSale !== undefined && newSale !== p.salePrice;
-    const amounts = l.updateProductPrice
+    const sheetAmounts = l.updateProductPrice
       ? purchaseAmountsFromExcl(l.unitPriceExcl, p.vatRate)
       : null;
     if (l.updateProductPrice) {
-      const problem = amounts
-        ? purchasePricesProblem({ ...amounts, vatRate: p.vatRate })
+      const problem = sheetAmounts
+        ? purchasePricesProblem({ ...sheetAmounts, vatRate: p.vatRate })
         : 'Prix d’achat invalide.';
       if (problem)
         throw badRequest(problem, [{ path: `lines.${i}.unitPriceExcl`, message: problem }]);
     }
     const paChanged =
-      amounts !== null &&
-      (amounts.purchasePriceExcl !== p.purchasePriceExcl ||
-        amounts.purchaseVatAmount !== p.purchaseVatAmount ||
-        amounts.purchasePriceIncl !== p.purchasePriceIncl);
+      sheetAmounts !== null &&
+      (sheetAmounts.purchasePriceExcl !== p.purchasePriceExcl ||
+        sheetAmounts.purchaseVatAmount !== p.purchaseVatAmount ||
+        sheetAmounts.purchasePriceIncl !== p.purchasePriceIncl);
     // Art. L442-5: the rule of the product sheet holds here too, for a new selling price as for a
     // purchase price that reaches the sheet. A product with no selling price is not judged on it.
     const priced = pvChanged || (paChanged && Number(p.salePrice) > 0);
@@ -495,7 +528,7 @@ export async function recordReceipt(
       const [after] = await tx
         .update(product)
         .set({
-          ...(paChanged ? amounts : {}),
+          ...(paChanged ? sheetAmounts : {}),
           ...(pvChanged ? { salePrice: newSale, labelPending: true } : {}),
         })
         .where(eq(product.id, p.id))
@@ -980,7 +1013,18 @@ export const orderRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> = as
           if (!p) throw badRequest('Produit inconnu.');
           await tx
             .update(goodsReceiptLine)
-            .set({ qty: c.qty, unitPriceExcl: c.unitPriceExcl })
+            .set({
+              qty: c.qty,
+              unitPriceExcl: c.unitPriceExcl,
+              // The TTC of the line follows the corrected quantity and price (R-TVA-02).
+              lineIncl: centsToDecimal(
+                receiptAmountsFromUnitExcl(
+                  parseQtyToMilli(c.qty)!,
+                  parsePrice4(c.unitPriceExcl)!,
+                  l.vatRate,
+                ).lineInclCents,
+              ),
+            })
             .where(eq(goodsReceiptLine.id, l.id));
           // The lot of this line follows the corrected quantity (traceability).
           if (deltaMilli !== 0 && parseQtyToMilli(c.qty)! > 0)
@@ -1068,19 +1112,15 @@ export const orderRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> = as
         code: product.code,
         qty: goodsReceiptLine.qty,
         unitPriceExcl: goodsReceiptLine.unitPriceExcl,
+        lineIncl: goodsReceiptLine.lineIncl,
         vatRate: goodsReceiptLine.vatRate,
       })
       .from(goodsReceiptLine)
       .innerJoin(product, eq(product.id, goodsReceiptLine.productId))
       .where(eq(goodsReceiptLine.receiptId, r.id))
       .orderBy(goodsReceiptLine.lineNo);
-    const t = orderTotals(
-      lines.map((l) => ({
-        qtyMilli: parseQtyToMilli(l.qty)!,
-        unitPriceExcl4: parsePrice4(l.unitPriceExcl)!,
-        vatRate: l.vatRate,
-      })),
-    );
+    // The TTC recorded at reception counts, so that the total is the one of the shop receipt.
+    const t = receiptTotals(lines);
     // R-EVO-11: who keyed the quantities in.
     const by = r.receivedBy
       ? await db.query.member.findFirst({

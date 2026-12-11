@@ -131,6 +131,11 @@ export const receiptSchema = z.object({
         productId: z.string().uuid(),
         qty: positiveQty,
         unitPriceExcl: price4Input,
+        /**
+         * SIG-0026: the TTC of the line, keyed in from a shop receipt. When present it is the
+         * amount that counts: the unit price excl. VAT is computed from it (R-TVA-02).
+         */
+        lineIncl: amountInput.nullish(),
         /** R-STK-07: best-before date of the received batch, tracked on the stock page. */
         bestBefore: isoDate.nullish(),
         /** Règlement CE 178/2002: the supplier's lot number, printed on the pack (compulsory for food). */

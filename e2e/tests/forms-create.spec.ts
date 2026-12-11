@@ -60,10 +60,10 @@ test('a product is created with a name, a code and a selling price', async ({ pa
   await page.goto('/catalogue/nouveau');
   await page.getByLabel('Nom', { exact: true }).fill(name);
   await page.getByLabel('Code', { exact: true }).fill(code);
-  // R-PRD-04: the three purchase amounts are free, typed by hand, and consistent.
+  // R-PRD-04, R-TVA-02: the VAT and the PA TTC are computed from the PA HT and the rate, never typed.
   await page.getByLabel('PA HT (€)').fill('1,20');
-  await page.getByLabel('Montant de TVA (€)').fill('0,07');
-  await page.getByLabel('PA TTC (€)').fill('1,27');
+  await expect(page.getByLabel('Montant de TVA (€)')).toHaveValue('0.066');
+  await expect(page.getByLabel('PA TTC (€)')).toHaveValue('1.266');
   await page.getByLabel('Prix de vente TTC (€)').fill('2,50');
   await page.getByLabel('Codes-barres').fill('4006381333931');
   await page.getByRole('button', { name: 'Créer le produit' }).click();

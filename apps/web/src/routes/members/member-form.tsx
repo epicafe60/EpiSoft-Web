@@ -13,7 +13,7 @@ import {
   ROLE_LABELS,
   type MemberStatus,
 } from '@episoft/shared';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, NothingToSave } from '@/lib/api';
 import { useSavedNotice, type SavedNotice } from '@/lib/saved-notice';
 import { useMe } from '@/lib/auth';
 import { euro } from '@/lib/format';
@@ -83,6 +83,7 @@ function MemberForm({ member, notice }: { member: MemberDetail | null; notice?: 
           .map((k) => [k, toPayload(form)[k]]),
       );
       if (household) changed.householdId = household.id;
+      if (!Object.keys(changed).length) throw new NothingToSave();
       return api.patch<{ id: string }>(`/members/${member.id}`, {
         ...changed,
         updatedAt: member.updatedAt,
@@ -451,7 +452,11 @@ function MemberForm({ member, notice }: { member: MemberDetail | null; notice?: 
             </CardContent>
           </Card>
 
-          {save.error && !Object.keys(errors).length ? <Alert>{save.error.message}</Alert> : null}
+          {save.error && !Object.keys(errors).length ? (
+            <Alert variant={save.error instanceof NothingToSave ? 'info' : 'error'}>
+              {save.error.message}
+            </Alert>
+          ) : null}
           {notice?.saved && member ? <Alert variant="success">Fiche enregistrée.</Alert> : null}
           <div className="flex gap-3">
             <Button type="submit" disabled={save.isPending}>

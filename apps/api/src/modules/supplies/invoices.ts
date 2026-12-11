@@ -24,9 +24,7 @@ import {
   invoiceDueDateFor,
   invoiceSchema,
   resolveInvoiceAmounts,
-  orderTotals,
-  parsePrice4,
-  parseQtyToMilli,
+  receiptTotals,
   probableDuplicates,
   contentMatchesType,
 } from '@episoft/shared';
@@ -53,13 +51,7 @@ async function receivedTotalCents(db: Db | Tx, receiptIds: string[]): Promise<nu
     .select()
     .from(goodsReceiptLine)
     .where(inArray(goodsReceiptLine.receiptId, receiptIds));
-  return orderTotals(
-    lines.map((l) => ({
-      qtyMilli: parseQtyToMilli(l.qty)!,
-      unitPriceExcl4: parsePrice4(l.unitPriceExcl)!,
-      vatRate: l.vatRate,
-    })),
-  ).inclCents;
+  return receiptTotals(lines).inclCents;
 }
 
 async function duplicatesOf(

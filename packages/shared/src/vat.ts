@@ -77,8 +77,6 @@ export function vatRegimeChangeProblem(
 
 /** Rounding tolerance of the VAT of an invoice line, in cents (suppliers round per line). */
 export const INVOICE_LINE_VAT_TOLERANCE_CENTS = 2;
-/** Tolerance of the VAT amount of a product purchase price, in cents. */
-export const PURCHASE_VAT_TOLERANCE_CENTS = 1;
 
 /** "5.5", "5,50" gives 550 basis points; null when it is not a number. */
 export function rateToBp(rate: string): number | null {
@@ -292,8 +290,10 @@ export function splitRevenueVat(
 // --- Purchases ----------------------------------------------------------------------------
 
 /**
- * R-TVA-02: a product purchase price. The typed VAT amount must equal HT x rate within one cent,
- * and HT + VAT = TTC. Amounts in price4 (ten-thousandths of a euro). Empty fields are not checked.
+ * R-TVA-02: a product purchase price. The VAT is computed, never typed: it must be exactly HT x
+ * rate (the single calculation of this file, no tolerance), and HT + VAT = TTC, the TTC being
+ * compared to the cent when it was keyed in in cents (a TTC of a shop receipt is an amount in
+ * cents). Amounts in price4 (ten-thousandths of a euro). Empty fields are not checked.
  */
 export function purchaseVatProblem(p: {
   excl4: number | null;
@@ -308,12 +308,15 @@ export function purchaseVatProblem(p: {
   if (excl4 !== null && incl4 !== null && incl4 < excl4)
     return 'Le PA TTC ne peut pas être inférieur au PA HT.';
   if (excl4 !== null && vat4 !== null && p.rate) {
-    const expected = Math.round(((rateToBp(p.rate) ?? 0) * excl4) / 10_000);
-    if (Math.abs(vat4 - expected) > PURCHASE_VAT_TOLERANCE_CENTS * 100)
-      return `Le montant de TVA ne correspond pas au taux de ${formatVatRate(p.rate)} du produit (HT × taux = ${(expected / 10_000).toFixed(4)} €, à 1 centime près).`;
+    const expected = vatOfExcl4(excl4, p.rate);
+    if (vat4 !== expected)
+      return `Le montant de TVA ne correspond pas au taux de ${formatVatRate(p.rate)} du produit : il se calcule (HT × taux = ${(expected / 10_000).toFixed(4)} €).`;
   }
-  if (excl4 !== null && vat4 !== null && incl4 !== null && excl4 + vat4 !== incl4)
-    return 'Le PA TTC doit être égal au PA HT plus le montant de TVA.';
+  if (excl4 !== null && vat4 !== null && incl4 !== null) {
+    const sum = excl4 + vat4;
+    const sameAmount = incl4 % 100 === 0 ? Math.round(sum / 100) === incl4 / 100 : sum === incl4;
+    if (!sameAmount) return 'Le PA TTC doit être égal au PA HT plus le montant de TVA.';
+  }
   return null;
 }
 

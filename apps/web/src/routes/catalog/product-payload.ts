@@ -42,6 +42,7 @@ export interface ProductFormState {
   posLabel: string;
   posSort: string;
   isFood: boolean;
+  lotPrinted: boolean;
   ingredients: string;
   allergensDecision: AllergenDecision | '';
   allergens: Allergen[];
@@ -78,6 +79,7 @@ export const EMPTY_PRODUCT_FORM: ProductFormState = {
   posLabel: '',
   posSort: '0',
   isFood: false,
+  lotPrinted: true,
   ingredients: '',
   allergensDecision: '',
   allergens: [],
@@ -126,6 +128,7 @@ export function productToForm(p: ProductDetail): ProductFormState {
     posLabel: p.posLabel ?? '',
     posSort: String(p.posSort),
     isFood: p.isFood,
+    lotPrinted: p.lotPrinted,
     ingredients: p.ingredients ?? '',
     allergensDecision: p.allergensDecision ?? '',
     allergens: p.allergens,
@@ -164,6 +167,7 @@ export function productToPayload(f: ProductFormState): ProductCreate {
     posSort: Number(f.posSort) || 0,
     // What is not food carries no allergen, ingredient or origin information.
     isFood: f.isFood && f.kind !== 'SERVICE',
+    lotPrinted: f.isFood ? f.lotPrinted : true,
     ingredients: f.isFood ? f.ingredients : '',
     allergensDecision: f.isFood && f.allergensDecision ? f.allergensDecision : null,
     allergens: f.isFood && f.allergensDecision === 'LISTED' ? f.allergens : [],

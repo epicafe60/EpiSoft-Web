@@ -92,7 +92,7 @@ describe('creating a service', () => {
   });
 });
 
-describe('purchase prices typed by hand (R-PRD-04)', () => {
+describe('purchase prices: the VAT is computed, never typed (R-PRD-04, R-TVA-02)', () => {
   it('keeps HT, VAT amount and TTC as given, and refuses amounts that do not add up', async () => {
     const { id } = await create({
       purchasePriceExcl: '4.10',
@@ -135,17 +135,17 @@ describe('purchase prices typed by hand (R-PRD-04)', () => {
     });
   });
 
-  it('lets the TTC be overwritten by hand, with before and after in the audit log', async () => {
+  it('lets the TTC be set to the cent from a shop receipt, with before and after in the audit log', async () => {
     const { id } = await create({ purchasePriceExcl: '4.10', purchasePriceIncl: '4.3255' });
     const before = await detail(id);
     const res = await patch(id, before.updatedAt, {
       purchasePriceIncl: '4.33',
-      purchaseVatAmount: '0.23',
+      purchaseVatAmount: '0.2255',
     });
     expect(res.statusCode).toBe(200);
     expect(await row(id)).toMatchObject({
       purchasePriceIncl: '4.3300',
-      purchaseVatAmount: '0.2300',
+      purchaseVatAmount: '0.2255',
     });
     const { rows } = await t.db.execute<{
       before: Record<string, unknown>;
@@ -155,7 +155,7 @@ describe('purchase prices typed by hand (R-PRD-04)', () => {
     );
     const log = rows[0];
     expect(log!.before).toMatchObject({ purchasePriceIncl: '4.3255', purchaseVatAmount: null });
-    expect(log!.after).toMatchObject({ purchasePriceIncl: '4.3300', purchaseVatAmount: '0.2300' });
+    expect(log!.after).toMatchObject({ purchasePriceIncl: '4.3300', purchaseVatAmount: '0.2255' });
   });
 
   it('a product without any purchase price stays possible', async () => {
@@ -210,5 +210,41 @@ describe('changing a product', () => {
     const p = await row(id);
     expect(p.salePrice).toBe('12.00');
     expect(p).toMatchObject({ saleMode: 'UNIT', unit: null });
+  });
+});
+
+describe('saving a product sheet with nothing to write (SIG-0021)', () => {
+  it('accepts a save without any change, and a save of the barcodes alone', async () => {
+    const { id } = await create({ kind: 'GOODS', name: 'Sans changement' });
+    const first = await row(id);
+
+    // Nothing changed: no error, the sheet stays as it was.
+    const none = await patch(id, first.updatedAt.toISOString(), {});
+    expect(none.statusCode, none.body).toBe(200);
+    expect((await row(id)).name).toBe('Sans changement');
+
+    // Only the barcodes changed: they are kept, and the sheet is dated again.
+    const ean = await patch(id, first.updatedAt.toISOString(), { eans: ['3017620422003'] });
+    expect(ean.statusCode, ean.body).toBe(200);
+    expect((await detail(id)).eans).toEqual(['3017620422003']);
+    expect((await row(id)).updatedAt.getTime()).toBeGreaterThan(first.updatedAt.getTime());
+  });
+});
+
+describe('the VAT amount is never accepted if it is not the computed one (SIG-0026)', () => {
+  it('refuses a VAT one cent away from HT x rate', async () => {
+    // 4.10 at 5.5 % is 0.2255: 0.23 used to pass with the one-cent tolerance.
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/products',
+      headers: h,
+      payload: body({
+        purchasePriceExcl: '4.10',
+        purchaseVatAmount: '0.23',
+        purchasePriceIncl: '4.33',
+      }),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toMatch(/se calcule/);
   });
 });

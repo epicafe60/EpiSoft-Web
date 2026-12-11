@@ -180,10 +180,10 @@ describe('lot A: integrity of entries', () => {
     expect(salePriceProblem({ ...base, salePrice: '2.11' })).toBeNull();
     expect(salePriceProblem({ ...base, salePrice: '2.10' })).not.toBeNull();
   });
-  it('checks the VAT amount against the rate, one cent apart', () => {
+  it('checks the VAT amount against the rate, to the ten-thousandth (it is computed, never typed)', () => {
     const p = { purchasePriceExcl: '10.0000', vatRate: '5.50' };
     expect(purchasePricesProblem({ ...p, purchaseVatAmount: '0.5500' })).toBeNull();
-    expect(purchasePricesProblem({ ...p, purchaseVatAmount: '0.5600' })).toBeNull();
+    expect(purchasePricesProblem({ ...p, purchaseVatAmount: '0.5600' })).toMatch(/il se calcule/);
     expect(purchasePricesProblem({ ...p, purchaseVatAmount: '0.7000' })).toMatch(
       /taux de 5,5 % du produit/,
     );

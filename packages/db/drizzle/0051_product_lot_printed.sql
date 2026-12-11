@@ -1,0 +1,1 @@
+ALTER TABLE "app"."product" ADD COLUMN "lot_printed" boolean DEFAULT true NOT NULL;

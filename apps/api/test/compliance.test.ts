@@ -195,7 +195,7 @@ describe('product information and claims', () => {
     expect(res.body).toMatch(/Certificat bio incomplet/);
   });
 
-  it('prints no label for a food product with missing information, and raises an alert', async () => {
+  it('prints the label of a food product with missing information, with a warning, and raises an alert (SIG-0016)', async () => {
     const [p] = await t.db
       .insert(product)
       .values({ code: '700900', name: 'Pâtes', salePrice: '2.00', isFood: true })
@@ -206,14 +206,39 @@ describe('product information and claims', () => {
       headers: h,
       payload: { productIds: [p!.id] },
     });
-    expect(res.statusCode).toBe(400);
-    expect(res.body).toMatch(/Étiquettes non imprimées/);
+    // The label is printed all the same; what is missing is said in a header, for the screen.
+    expect(res.statusCode).toBe(200);
+    expect(res.rawPayload.subarray(0, 4).toString()).toBe('%PDF');
+    const warnings = JSON.parse(
+      decodeURIComponent(String(res.headers['x-label-warnings'])),
+    ) as string[];
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^Pâtes : /);
     const admin = await login(t.app, (await createUser(t.db, { roles: ['ADMIN'] })).username!);
     const items = (
       await t.app.inject({ method: 'GET', url: '/api/v1/admin/attention', headers: admin })
     ).json() as { code: string; count: number }[];
     expect(items.find((i) => i.code === 'FOOD_INFO_MISSING')?.count).toBe(1);
     expect(items.some((i) => i.code === 'LEGAL_PAGES_INCOMPLETE')).toBe(true);
+  });
+
+  it('prints the label of an organic product nothing backs, without the organic mark, and warns (SIG-0016)', async () => {
+    const [p] = await t.db
+      .insert(product)
+      .values({ code: '700902', name: 'Beurre bio', salePrice: '3.00', qualities: ['ORGANIC'] })
+      .returning();
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/products/labels/pdf',
+      headers: h,
+      payload: { productIds: [p!.id] },
+    });
+    expect(res.statusCode).toBe(200);
+    const warnings = JSON.parse(
+      decodeURIComponent(String(res.headers['x-label-warnings'])),
+    ) as string[];
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/Beurre bio : .*sans la mention bio/);
   });
 
   it('prints a label with the allergens of a complete product', async () => {
@@ -687,5 +712,54 @@ describe('RGPD: consents and legal pages', () => {
     expect(res.statusCode).toBe(200);
     expect((res.json() as unknown[]).length).toBe(PROCESSING_REGISTER.length);
     void today;
+  });
+});
+
+describe('lot of a product with nothing printed on the pack (SIG-0015, SIG-0025)', () => {
+  it('receives bread with no lot nor date, and creates the lot from the day and the supplier', async () => {
+    const ap = await login(t.app, (await createUser(t.db, { roles: ['APPROS'] })).username!);
+    const [s] = await t.db
+      .insert(supplier)
+      .values({ code: '60077', name: 'Boulangerie' })
+      .returning();
+    const bread = await addProduct(t.db, {
+      name: 'Pain de campagne',
+      stockQty: '0',
+      isFood: true,
+      lotPrinted: false,
+      ingredients: 'Farine',
+      allergensDecision: 'LISTED',
+      allergens: ['GLUTEN'],
+    });
+    const packed = await addProduct(t.db, {
+      name: 'Biscuits',
+      stockQty: '0',
+      isFood: true,
+      ingredients: 'Farine',
+      allergensDecision: 'LISTED',
+      allergens: ['GLUTEN'],
+    });
+    const receive = (productId: string) =>
+      t.app.inject({
+        method: 'POST',
+        url: '/api/v1/receipts',
+        headers: ap,
+        payload: {
+          supplierId: s!.id,
+          date: '2026-12-11',
+          lines: [
+            { orderLineId: null, productId, qty: '4', unitPriceExcl: '2.00', lotNumber: null },
+          ],
+        },
+      });
+    // Printed on the pack by default: still compulsory.
+    expect((await receive(packed.id)).statusCode).toBe(400);
+    // Nothing printed: the receipt goes through and keeps a lot for the traceability.
+    expect((await receive(bread.id)).statusCode).toBe(200);
+    const lots = (
+      await t.app.inject({ method: 'GET', url: '/api/v1/traceability/lots', headers: ap })
+    ).json() as { lotNumber: string; bestBefore: string | null }[];
+    expect(lots.map((l) => l.lotNumber)).toEqual(['20261211-60077']);
+    expect(lots[0]!.bestBefore).toBeNull();
   });
 });

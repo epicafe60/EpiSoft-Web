@@ -278,8 +278,8 @@ describe('catalogue (R-PRD-01, R-PRD-05, R-PRD-06)', () => {
     vatRate: '5.50',
     status: 'ACTIVE',
     purchasePriceExcl: '1.20',
-    purchaseVatAmount: '0.07',
-    purchasePriceIncl: '1.27',
+    purchaseVatAmount: '0.066',
+    purchasePriceIncl: '1.266',
     salePrice: '2.50',
     minStock: null,
     eans: ['3168930167983'],
@@ -296,8 +296,8 @@ describe('catalogue (R-PRD-01, R-PRD-05, R-PRD-06)', () => {
     const [p] = await t.db.select().from(product).where(eq(product.id, a.id));
     expect(p).toMatchObject({
       purchasePriceExcl: '1.2000',
-      purchaseVatAmount: '0.0700',
-      purchasePriceIncl: '1.2700',
+      purchaseVatAmount: '0.0660',
+      purchasePriceIncl: '1.2660',
       labelPending: true,
     });
 
@@ -402,5 +402,19 @@ describe('R-EVO-44 / R-EVO-40 consents on the member sheet', () => {
     );
     expect(byName.Dupont).toBe('Non renseigné');
     expect(byName.Martin).toMatch(/^Oui \(\d{4}-\d{2}-\d{2}\)$/);
+  });
+});
+
+describe('saving a member sheet with nothing to write (SIG-0021)', () => {
+  it('accepts a save without any change instead of failing', async () => {
+    const created = await post('/api/v1/members', {
+      ...newMember,
+      email: 'sans-changement@example.org',
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const { id } = created.json() as { id: string };
+    const m = (await get(`/api/v1/members/${id}`)).json();
+    const res = await patch(`/api/v1/members/${id}`, { updatedAt: m.updatedAt });
+    expect(res.statusCode, res.body).toBe(200);
   });
 });

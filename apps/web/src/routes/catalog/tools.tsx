@@ -46,8 +46,23 @@ export function LabelsPage() {
         headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' },
         body: JSON.stringify({ productIds: selected, perPage, markDone }),
       });
-      if (!res.ok) throw new Error('Génération impossible.');
+      if (!res.ok) {
+        // The server says which products are to be completed: show it, not a vague refusal.
+        const problem = (await res.json().catch(() => null)) as {
+          detail?: string;
+          title?: string;
+        } | null;
+        throw new Error(problem?.detail ?? problem?.title ?? 'Génération impossible.');
+      }
+      // Products whose information is incomplete: the labels are printed, the screen says what is missing.
+      let warnings: string[] = [];
+      try {
+        warnings = JSON.parse(decodeURIComponent(res.headers.get('x-label-warnings') ?? '[]'));
+      } catch {
+        warnings = [];
+      }
       window.open(URL.createObjectURL(await res.blob()), '_blank');
+      return warnings;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['products'] }),
   });
@@ -79,6 +94,17 @@ export function LabelsPage() {
         </Button>
       </div>
       {print.error ? <Alert>{print.error.message}</Alert> : null}
+      {print.data?.length ? (
+        <Alert variant="info">
+          Étiquettes imprimées, mais {print.data.length} produit(s) ont une information à compléter
+          :
+          <ul className="mt-1 list-disc pl-5">
+            {print.data.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </Alert>
+      ) : null}
       <Card>
         <Table>
           <tbody>
