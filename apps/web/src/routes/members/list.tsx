@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
@@ -12,7 +12,8 @@ import { api } from '@/lib/api';
 import { euro, formatDate, todayIso } from '@/lib/format';
 import { buttonVariants } from '@/components/ui/button';
 import { Badge, Card, Table } from '@/components/ui/card';
-import { Input } from '@/components/ui/form';
+import { Checkbox, Input, Label } from '@/components/ui/form';
+import { usePersistedState } from '@/lib/persisted-state';
 import { Select } from '@/components/ui/inputs';
 import type { MemberListItem } from '@/lib/types';
 import { PageHeader } from '../shell';
@@ -37,8 +38,15 @@ const MEMBER_SORT = {
 };
 
 export function MembersPage() {
-  const [q, setQ] = useState('');
-  const [status, setStatus] = useState<MemberStatus | ''>('');
+  const [q, setQ] = usePersistedState('members.q', '');
+  const [status, setStatus] = usePersistedState<MemberStatus | ''>('members.status', '');
+  // SIG-0014: only the referents of the households; SIG-0020: the state of the membership.
+  const [referents, setReferents] = usePersistedState('members.referents', false);
+  const [membership, setMembership] = usePersistedState<'' | 'VALID' | 'EXPIRED' | 'NONE'>(
+    'members.membership',
+    '',
+  );
+  const [endBefore, setEndBefore] = usePersistedState('members.endBefore', '');
   const query = useDeferredValue(q.trim());
   const { data, error, isPending } = useQuery({
     queryKey: ['members', query, status],
@@ -51,7 +59,13 @@ export function MembersPage() {
     placeholderData: (prev) => prev,
   });
 
-  const sort = useSort(data, MEMBER_SORT);
+  const shown = data?.filter((m) => {
+    if (referents && !m.isReferent) return false;
+    if (membership && membershipState(m.membershipEnd, todayIso()) !== membership) return false;
+    if (endBefore && !(m.membershipEnd && m.membershipEnd < endBefore)) return false;
+    return true;
+  });
+  const sort = useSort(shown, MEMBER_SORT);
 
   return (
     <>
@@ -94,6 +108,39 @@ export function MembersPage() {
             </option>
           ))}
         </Select>
+        <Select
+          aria-label="Adhésion"
+          className="w-48"
+          value={membership}
+          onChange={(e) => setMembership(e.target.value as typeof membership)}
+        >
+          <option value="">Toutes les adhésions</option>
+          <option value="VALID">À jour</option>
+          <option value="EXPIRED">Échue</option>
+          <option value="NONE">Jamais adhéré</option>
+        </Select>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="end-before" className="font-normal">
+            Échéance avant le
+          </Label>
+          <Input
+            id="end-before"
+            type="date"
+            className="w-40"
+            value={endBefore}
+            onChange={(e) => setEndBefore(e.target.value)}
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="only-referents"
+            checked={referents}
+            onChange={(e) => setReferents(e.target.checked)}
+          />
+          <Label htmlFor="only-referents" className="font-normal">
+            Référents de foyer seulement
+          </Label>
+        </div>
       </div>
       {error ? <QueryError error={error} /> : null}
       <Card>
@@ -124,7 +171,7 @@ export function MembersPage() {
                   Chargement…
                 </td>
               </tr>
-            ) : data?.length === 0 ? (
+            ) : shown?.length === 0 ? (
               <tr>
                 <td colSpan={5} className="text-muted-foreground">
                   Aucun membre trouvé.
@@ -178,7 +225,7 @@ export function MembersPage() {
               ))
             )}
           </tbody>
-          <NoMatchRow state={sort} total={data?.length} />
+          <NoMatchRow state={sort} total={shown?.length} />
         </Table>
       </Card>
     </>

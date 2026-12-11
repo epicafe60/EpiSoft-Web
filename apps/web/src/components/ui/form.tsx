@@ -2,9 +2,19 @@ import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export function Input({ className, ...props }: ComponentProps<'input'>) {
+/**
+ * A numeric field selects its content when it takes the focus (SIG-0019): typing replaces the 0
+ * that was there instead of being added to it.
+ */
+export function Input({ className, onFocus, ...props }: ComponentProps<'input'>) {
+  const numeric =
+    props.inputMode === 'decimal' || props.inputMode === 'numeric' || props.type === 'number';
   return (
     <input
+      onFocus={(e) => {
+        if (numeric && !props.readOnly) e.currentTarget.select();
+        onFocus?.(e);
+      }}
       className={cn(
         'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive',
         className,

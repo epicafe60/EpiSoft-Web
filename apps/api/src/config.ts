@@ -34,6 +34,11 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.string().default('Épicafé <no-reply@localhost>'),
+  // SIG-0017: the purchase orders leave from their own mailbox (same server, own account). Both the
+  // user and the password are needed; without them the orders leave from the common mailbox.
+  SMTP_ORDERS_USER: z.string().optional(),
+  SMTP_ORDERS_PASSWORD: z.string().optional(),
+  SMTP_ORDERS_FROM: z.string().optional(),
   // Web Push. Without both keys, notifications are off. Generate with `npx web-push generate-vapid-keys`.
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),

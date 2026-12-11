@@ -39,7 +39,22 @@ interface EditLine {
   /** « Quantité dernière commande »: information only. */
   lastQty: string | null;
   unitPriceExcl: string;
+  /** SIG-0026: the same price seen from a shop receipt (TTC); the HT is what the order keeps. */
+  unitPriceIncl: string;
   vatRate: string;
+}
+
+/** The unit TTC that follows the unit HT (the VAT is computed, never typed). */
+function withIncl(l: Omit<EditLine, 'unitPriceIncl'>): EditLine {
+  return {
+    ...l,
+    unitPriceIncl: '',
+    ...fillReceiptAmounts(
+      { qty: l.qty, unitPriceExcl: l.unitPriceExcl, unitPriceIncl: '', lineIncl: '' },
+      'unitPriceExcl',
+      l.vatRate,
+    ),
+  };
 }
 
 /** R-EVO-10: what the supplier's reference list says about a product (stock, suggestion). */
@@ -114,27 +129,31 @@ export function DraftEditor({
     [supplierProducts.data],
   );
   useEffect(() => {
-    const ordered: EditLine[] = order.lines.map((l) => ({
-      productId: l.productId,
-      code: l.code,
-      name: l.name,
-      qty: formatQty(parseQtyToMilli(l.qtyOrdered)!),
-      lastQty: l.lastOrderedQty,
-      unitPriceExcl: trimPrice(l.unitPriceExcl),
-      vatRate: l.vatRate,
-    }));
+    const ordered: EditLine[] = order.lines.map((l) =>
+      withIncl({
+        productId: l.productId,
+        code: l.code,
+        name: l.name,
+        qty: formatQty(parseQtyToMilli(l.qtyOrdered)!),
+        lastQty: l.lastOrderedQty,
+        unitPriceExcl: trimPrice(l.unitPriceExcl),
+        vatRate: l.vatRate,
+      }),
+    );
     const have = new Set(ordered.map((l) => l.productId));
     const others: EditLine[] = (supplierProducts.data ?? [])
       .filter((p) => !have.has(p.productId))
-      .map((p) => ({
-        productId: p.productId,
-        code: p.code,
-        name: p.name,
-        qty: '0',
-        lastQty: p.lastOrderedQty,
-        unitPriceExcl: trimPrice(p.purchasePriceExcl),
-        vatRate: p.vatRate,
-      }));
+      .map((p) =>
+        withIncl({
+          productId: p.productId,
+          code: p.code,
+          name: p.name,
+          qty: '0',
+          lastQty: p.lastOrderedQty,
+          unitPriceExcl: trimPrice(p.purchasePriceExcl),
+          vatRate: p.vatRate,
+        }),
+      );
     setLines([...ordered, ...others].sort((a, b) => a.name.localeCompare(b.name, 'fr')));
     setComment(order.comment ?? '');
   }, [order, supplierProducts.data]);
@@ -159,8 +178,29 @@ export function DraftEditor({
       ),
     [lines],
   );
-  const set = (i: number, patch: Partial<EditLine>) =>
-    setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  /** A price or a quantity is keyed in: the HT and the TTC of the unit follow each other. */
+  const keyPrice = (i: number, field: 'qty' | 'unitPriceExcl' | 'unitPriceIncl', value: string) =>
+    setLines(
+      lines.map((l, j) => {
+        if (j !== i) return l;
+        const next = { ...l, [field]: value };
+        const { unitPriceExcl, unitPriceIncl } = fillReceiptAmounts(
+          {
+            qty: next.qty,
+            unitPriceExcl: next.unitPriceExcl,
+            unitPriceIncl: next.unitPriceIncl,
+            lineIncl: '',
+          },
+          field === 'qty' ? 'unitPriceExcl' : field,
+          next.vatRate,
+        );
+        return {
+          ...next,
+          unitPriceExcl: unitPriceExcl ?? next.unitPriceExcl,
+          unitPriceIncl: unitPriceIncl ?? next.unitPriceIncl,
+        };
+      }),
+    );
   const min = order.supplier?.minOrderAmount;
   const shown = lines
     .map((l, i) => ({ l, i }))
@@ -194,6 +234,7 @@ export function DraftEditor({
                 lastQty: null,
                 // To be keyed in: the price typed here becomes the product's.
                 unitPriceExcl: '',
+                unitPriceIncl: '',
                 vatRate: '5.50',
               },
             ]);
@@ -223,6 +264,7 @@ export function DraftEditor({
               <th className="w-28 text-right">Quantité dernière commande</th>
               <th className="w-28 text-right">Qté Commande</th>
               <th className="w-32 text-right">PA HT unitaire en €</th>
+              <th className="w-32 text-right">PA TTC unitaire en €</th>
               <th className="text-right">Total HT</th>
               <th className="w-0" />
             </tr>
@@ -252,7 +294,7 @@ export function DraftEditor({
                     inputMode="decimal"
                     className="text-right"
                     value={l.qty}
-                    onChange={(e) => set(i, { qty: e.target.value })}
+                    onChange={(e) => keyPrice(i, 'qty', e.target.value)}
                   />
                 </td>
                 <td data-label="PA HT unitaire en €">
@@ -261,7 +303,16 @@ export function DraftEditor({
                     inputMode="decimal"
                     className="text-right"
                     value={l.unitPriceExcl}
-                    onChange={(e) => set(i, { unitPriceExcl: e.target.value })}
+                    onChange={(e) => keyPrice(i, 'unitPriceExcl', e.target.value)}
+                  />
+                </td>
+                <td data-label="PA TTC unitaire en €">
+                  <Input
+                    aria-label={`PA TTC ${l.name}`}
+                    inputMode="decimal"
+                    className="text-right"
+                    value={l.unitPriceIncl}
+                    onChange={(e) => keyPrice(i, 'unitPriceIncl', e.target.value)}
                   />
                 </td>
                 <td className="text-right tabular-nums" data-label="Total HT">
@@ -294,7 +345,7 @@ export function DraftEditor({
             ht={centsToDecimal(totals.exclCents)}
             vat={centsToDecimal(totals.vatCents)}
             ttc={centsToDecimal(totals.inclCents)}
-            span={6}
+            span={7}
           />
         </Table>
         {min && totals.exclCents < Math.round(Number(min) * 100) ? (
@@ -606,7 +657,7 @@ export function ReceiveDialog({
         `Prix d’achat ${Number(l.previousPrice)} € → ${l.unitPriceExcl} € (${flag.pct! > 0 ? '+' : ''}${Math.round(flag.pct!)} %).`,
       );
     if (l.orderLineId && (parseQtyToMilli(l.qty) ?? 0) > (parseQtyToMilli(l.remaining) ?? 0))
-      out.push(`Plus que prévu : ${l.remaining} attendu(s).`);
+      out.push(`Plus que prévu : ${l.remaining} attendu(s). La commande sera mise à jour.`);
     return out;
   };
   const anyWarning = lines.some((l) => warningsOf(l).length > 0);

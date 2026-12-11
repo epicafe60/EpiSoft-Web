@@ -1,0 +1,1 @@
+ALTER TABLE "app"."email_outbox" ADD COLUMN "channel" text DEFAULT 'DEFAULT' NOT NULL;

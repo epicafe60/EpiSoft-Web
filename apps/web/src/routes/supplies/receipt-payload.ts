@@ -16,6 +16,8 @@ export interface ReceiveFormLine {
   /** TTC of the line, sent only when it was keyed in (a shop receipt): it is what counts. */
   lineIncl?: string;
   keyedIncl?: boolean;
+  /** What the order still expects of this line (« — » for a product that was not ordered). */
+  remaining?: string;
   bestBefore: string;
   /** Supplier lot number (compulsory for food). */
   lotNumber: string;
@@ -43,6 +45,10 @@ export function receiptPayload(lines: ReceiveFormLine[], date: string, closeOrde
       lineIncl: l.keyedIncl && l.lineIncl ? l.lineIncl : null,
       bestBefore: l.bestBefore || null,
       lotNumber: l.lotNumber.trim() || null,
+      // More than expected on an ordered line: the checked box of the dialog is the confirmation.
+      confirmOver:
+        l.orderLineId !== null &&
+        (parseQtyToMilli(l.qty) ?? 0) > (parseQtyToMilli(l.remaining ?? '') ?? Infinity),
       updateProductPrice: l.updateProductPrice === true,
       belowCostReason: l.belowCostReason.trim() || null,
     })),

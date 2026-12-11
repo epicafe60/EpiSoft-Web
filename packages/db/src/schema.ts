@@ -351,6 +351,8 @@ export const emailOutbox = app.table(
     html: text('html').notNull(),
     text: text('text'),
     attachments: jsonb('attachments'),
+    /** Which mailbox sends it: the common one, or the one of the purchase orders (SIG-0017). */
+    channel: text('channel').notNull().default('DEFAULT'),
     status: emailStatus('status').notNull().default('PENDING'),
     attempts: integer('attempts').notNull().default(0),
     lastError: text('last_error'),

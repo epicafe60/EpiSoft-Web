@@ -325,6 +325,8 @@ export interface ReceiptInput {
     updateProductPrice?: boolean;
     /** The reason of an exceptional sale below the purchase price. */
     belowCostReason?: string | null;
+    /** More than ordered was delivered and the person confirmed it (SIG-0023). */
+    confirmOver?: boolean;
   }[];
   closeOrder: boolean;
   newSalePrices: Record<string, string>;
@@ -344,6 +346,7 @@ export async function recordReceipt(
 ): Promise<{ id: string; number: string; warnings: string[] }> {
   const thresholds = (await loadSettings(tx))['controls.thresholds'];
   const warnings: string[] = [];
+  let orderChanged = false;
   // The same order line cannot be received twice in one receipt.
   const seenLines = new Set<string>();
   for (const [i, l] of input.lines.entries()) {
@@ -410,22 +413,31 @@ export async function recordReceipt(
         .where(eq(purchaseOrderLine.id, l.orderLineId));
       if (!ol || ol.orderId !== input.orderId || ol.productId !== l.productId)
         throw badRequest('Ligne de commande incohérente.');
-      if (
-        parseQtyToMilli(ol.qtyReceived)! + parseQtyToMilli(l.qty)! >
-        parseQtyToMilli(ol.qtyOrdered)!
-      )
+      const receivedAfter = parseQtyToMilli(ol.qtyReceived)! + parseQtyToMilli(l.qty)!;
+      const over = receivedAfter > parseQtyToMilli(ol.qtyOrdered)!;
+      if (over && !l.confirmOver)
         throw badRequest(
-          `${p.name} : la quantité reçue dépasse la quantité commandée (${ol.qtyOrdered} commandé, ${ol.qtyReceived} déjà reçu).`,
+          `${p.name} : la quantité reçue dépasse la quantité commandée (${ol.qtyOrdered} commandé, ${ol.qtyReceived} déjà reçu). Confirmez la livraison en plus pour mettre la commande à jour.`,
           [
             {
               path: `lines.${i}.qty`,
-              message: `Au plus ${milliToDecimal(parseQtyToMilli(ol.qtyOrdered)! - parseQtyToMilli(ol.qtyReceived)!)} restant à recevoir.`,
+              message: `Au plus ${milliToDecimal(parseQtyToMilli(ol.qtyOrdered)! - parseQtyToMilli(ol.qtyReceived)!)} restant à recevoir, sauf livraison en plus confirmée.`,
             },
           ],
         );
+      // Delivered in addition: the order follows what really came (its total is recomputed below).
+      if (over) {
+        orderChanged = true;
+        warnings.push(
+          `${p.name} : ${milliToDecimal(receivedAfter - parseQtyToMilli(ol.qtyOrdered)!)} reçu en plus de la commande (${ol.qtyOrdered} commandé).`,
+        );
+      }
       await tx
         .update(purchaseOrderLine)
-        .set({ qtyReceived: sql`${purchaseOrderLine.qtyReceived} + ${l.qty}::numeric` })
+        .set({
+          qtyReceived: sql`${purchaseOrderLine.qtyReceived} + ${l.qty}::numeric`,
+          ...(over ? { qtyOrdered: milliToDecimal(receivedAfter) } : {}),
+        })
         .where(eq(purchaseOrderLine.id, l.orderLineId));
     }
     // Règlement CE 178/2002: a food product comes in with its supplier lot number and its date.
@@ -574,6 +586,7 @@ export async function recordReceipt(
     );
     const status = input.closeOrder ? 'CLOSED' : complete ? 'RECEIVED' : 'PARTIAL';
     await tx.update(purchaseOrder).set({ status }).where(eq(purchaseOrder.id, input.orderId));
+    if (orderChanged) await recomputeTotals(tx, input.orderId);
   }
   return { id: r!.id, number, warnings };
 }
@@ -863,6 +876,7 @@ export const orderRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> = as
         // The text typed in the window, inside the common layout (header, footer) of the e-mails.
         const mail = await renderPlainEmail(tx, req.body.subject, req.body.message);
         await queueEmail(tx, {
+          channel: 'ORDERS',
           to: req.body.to,
           subject: mail.subject,
           text: mail.text,

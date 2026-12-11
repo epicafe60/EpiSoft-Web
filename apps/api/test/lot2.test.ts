@@ -242,6 +242,33 @@ describe('order → receipt cycle (R-CMD-01..06)', () => {
   });
 });
 
+describe('delivery of more than ordered (SIG-0023)', () => {
+  it('refuses it without confirmation, then updates the order line and its total when confirmed', async () => {
+    const { s, p1 } = await setup();
+    const o = (await post('/api/v1/purchase-orders', { supplierId: s.id })).json();
+    await put(`/api/v1/purchase-orders/${o.id}`, {
+      lines: [{ productId: p1.id, qty: '6', unitPriceExcl: '5' }],
+    });
+    const line = (await get(`/api/v1/purchase-orders/${o.id}`)).json().lines[0];
+    const receive = (confirmOver?: boolean) =>
+      post(`/api/v1/purchase-orders/${o.id}/receipts`, {
+        lines: [
+          { orderLineId: line.id, productId: p1.id, qty: '9', unitPriceExcl: '5', confirmOver },
+        ],
+      });
+    const refused = await receive();
+    expect(refused.statusCode).toBe(400);
+    expect(refused.body).toMatch(/Confirmez la livraison en plus/);
+    expect(await stockOf(p1.id)).toBe('0.000');
+
+    expect((await receive(true)).statusCode).toBe(200);
+    expect(await stockOf(p1.id)).toBe('9.000');
+    const detail = (await get(`/api/v1/purchase-orders/${o.id}`)).json();
+    expect(detail.lines[0]).toMatchObject({ qtyOrdered: '9.000', qtyReceived: '9.000' });
+    expect(detail).toMatchObject({ status: 'RECEIVED', totalExcl: '45.00' });
+  });
+});
+
 describe('stock (R-STK-01..06)', () => {
   it('records a loss, keeps the ledger and the cache equal, values the stock', async () => {
     const { p2 } = await setup();
