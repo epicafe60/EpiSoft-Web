@@ -2,6 +2,8 @@
 title: Modifier les documents PDF de l’application
 module: admin
 roles: [ADMIN]
+routes: [/admin/documents]
+related: [modifier-les-courriels, parametres-de-l-application]
 order: 20
 updated: 2026-12-12
 ---

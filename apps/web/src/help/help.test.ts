@@ -13,7 +13,7 @@ const slugs = new Set(ALL_ARTICLES.map((a) => a.slug));
  * Screens whose article is not written yet (waves 2 and 3 of the plan). Each line is a prefix:
  * the list shrinks as the articles come, it never grows (a new screen needs its article).
  */
-const NOT_DOCUMENTED_YET = ['/stats', '/imports', '/surveillance', '/admin'];
+const NOT_DOCUMENTED_YET: string[] = [];
 
 describe('the articles of the help', () => {
   it('have a unique address', () => {

@@ -2,7 +2,7 @@
 title: Les paramètres de l’application
 module: admin
 roles: [ADMIN]
-routes: [/admin/parametres]
+routes: [/admin, /admin/parametres]
 rules: [R-ADM-01, R-ADM-05, R-ADM-06]
 related:
   [
