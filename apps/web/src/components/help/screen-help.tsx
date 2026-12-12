@@ -1,20 +1,38 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { CircleHelp } from 'lucide-react';
-import { articleForRoute, visibleArticles } from '@episoft/shared';
+import { articleForRoute, visibleArticles, type HelpArticle } from '@episoft/shared';
 import { useMe } from '@/lib/auth';
-import { ALL_ARTICLES } from '@/help';
+
+// The articles are loaded once, when the first screen asks for its help: they are not part of the
+// file every page starts with (they make most of it). The file is in the precache, so offline too.
+let loading: Promise<HelpArticle[]> | null = null;
+const loadArticles = () => (loading ??= import('@/help').then((m) => m.ALL_ARTICLES));
 
 /** The article that explains the screen the person is on, if there is one they may read. */
 export function useScreenHelp() {
   const me = useMe();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [articles, setArticles] = useState<HelpArticle[]>([]);
+  useEffect(() => {
+    let alive = true;
+    loadArticles().then(
+      (a) => alive && setArticles(a),
+      // Not loaded (never cached, no network): no link, the screen works without it.
+      () => {
+        loading = null;
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
   return useMemo(
     () =>
       pathname.startsWith('/aide')
         ? null
-        : articleForRoute(visibleArticles(ALL_ARTICLES, me.roles), pathname),
-    [me.roles, pathname],
+        : articleForRoute(visibleArticles(articles, me.roles), pathname),
+    [articles, me.roles, pathname],
   );
 }
 
