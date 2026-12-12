@@ -22,8 +22,6 @@ const NOT_DOCUMENTED_YET = [
   '/signalements',
   '/mon-foyer',
   '/boutique',
-  '/membres',
-  '/foyers',
   '/catalogue',
   '/precommandes',
   '/compta',
