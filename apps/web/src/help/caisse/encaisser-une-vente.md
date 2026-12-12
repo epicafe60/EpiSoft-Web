@@ -16,7 +16,7 @@ Enregistrer ce que le client achète et comment il paie. Un ticket validé met �
 ## Pas à pas
 
 1. **L’adhérent.** Dans la zone « Adhérent : nom, n° ou badge… », tapez une partie du nom, le numéro ou passez le badge, puis cliquez sur la personne. Sa cagnotte et la fin de son adhésion s’affichent. Sans adhérent : [adhésion de passage](aide:adherent-de-passage).
-2. **Les produits.** Dans la barre de saisie (touche F2), scannez un code-barres, tapez un code ou un nom, puis Entrée ou « OK ». Si plusieurs produits correspondent, choisissez dans la liste. Vous pouvez aussi cliquer sur les boutons-images des onglets.
+2. **Les produits.** Dans la barre de saisie (touche F2), scannez un code-barres, tapez un code ou un nom, puis Entrée ou « OK ». Si plusieurs produits correspondent, choisissez dans la liste. Vous pouvez aussi cliquer sur les boutons-images des onglets. Le dernier produit ajouté s’affiche en haut de la liste du ticket.
 3. **Les quantités.** Scanner deux fois le même produit, au même prix, augmente la quantité de la ligne. Un produit au poids ou au volume ouvre un champ de quantité (3 décimales au plus). Une étiquette de balance est reconnue toute seule.
 4. **Corriger une ligne.** Cliquez sur la ligne : quantité, prix unitaire, remise (en euros, par exemple 2,50, ou en pourcentage, par exemple 10 %). Une ligne dont le prix a été changé est marquée « (prix modifié) ».
 5. **Un don.** Le bouton « Don » ajoute une ligne dont vous tapez le montant.

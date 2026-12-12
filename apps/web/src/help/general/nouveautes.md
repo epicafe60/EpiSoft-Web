@@ -14,6 +14,7 @@ Ce qui a changé de visible dans l’application, du plus récent au plus ancien
 
 ## 12 décembre 2026
 
+- **Caisse : le dernier produit en haut.** Sur le ticket en cours, le produit qu’on vient d’ajouter s’affiche en haut de la liste, plus besoin de descendre pour le voir. Voir [Encaisser une vente](aide:encaisser-une-vente).
 - **L’aide est dans l’application.** Vous y êtes : un article par sujet, une recherche, un lien « Aide sur cet écran » en haut des pages qui ont un article, et un avis à donner en bas de chaque article. Elle s’ouvre aussi sans réseau. Voir [Utiliser l’aide](aide:utiliser-laide).
 - Des articles pour chaque métier : la caisse, les adhérents, les approvisionnements et, pour tous, la connexion, « Mon foyer », la boutique et ce glossaire.
 

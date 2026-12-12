@@ -195,3 +195,16 @@ test('a session left open since yesterday is pointed out above the till', async 
     timeout: 20_000,
   });
 });
+
+test('the last product added is at the top of the ticket (SIG-0028)', async ({ page }) => {
+  await startTill(page, 'PROT9');
+  await scan(page, SEED.chips.ean);
+  await scan(page, SEED.honey.code);
+  const lines = page.getByRole('list', { name: 'Lignes du ticket' }).getByRole('listitem');
+  await expect(lines).toHaveCount(2);
+  await expect(lines.first()).toContainText(SEED.honey.name);
+  await expect(lines.last()).toContainText(SEED.chips.name);
+  // A click on a line opens that line, wherever it is shown.
+  await lines.last().getByRole('button').click();
+  await expect(page.getByRole('dialog', { name: SEED.chips.name })).toBeVisible();
+});

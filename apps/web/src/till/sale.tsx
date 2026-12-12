@@ -749,25 +749,29 @@ export function SalePage() {
                 : 'Ticket vide. Scannez un produit.'}
             </li>
           ) : null}
-          {draft.lines.map((l, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                onClick={() => setEditing(i)}
-                className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-accent"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate">{l.label}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {formatQty(l.qtyMilli)} × {eur(l.unitPriceCents)}
-                    {l.unitPriceCents !== l.catalogPriceCents ? ' (prix modifié)' : ''}
-                    {l.discountCents ? ` − remise ${eur(l.discountCents)}` : ''}
+          {/* SIG-0028: the last product added is at the top; `i` stays the place in the draft. */}
+          {draft.lines
+            .map((l, i) => ({ l, i }))
+            .reverse()
+            .map(({ l, i }) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  onClick={() => setEditing(i)}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-accent"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate">{l.label}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {formatQty(l.qtyMilli)} × {eur(l.unitPriceCents)}
+                      {l.unitPriceCents !== l.catalogPriceCents ? ' (prix modifié)' : ''}
+                      {l.discountCents ? ` − remise ${eur(l.discountCents)}` : ''}
+                    </span>
                   </span>
-                </span>
-                <span className="font-medium tabular-nums">{eur(lineCents(l))}</span>
-              </button>
-            </li>
-          ))}
+                  <span className="font-medium tabular-nums">{eur(lineCents(l))}</span>
+                </button>
+              </li>
+            ))}
         </ol>
 
         <div className="flex items-baseline justify-between">
