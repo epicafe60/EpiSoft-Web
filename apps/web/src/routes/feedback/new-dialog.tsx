@@ -18,7 +18,23 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 
 /** « Signaler un problème ou une idée »: opens from any screen, pre-filled with where the person is. */
-export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** What the form starts with when it is opened from a place that knows better than the address. */
+export interface FeedbackPreset {
+  kind?: FeedbackKind;
+  module?: string;
+  screen?: string;
+  title?: string;
+}
+
+export function FeedbackDialog({
+  open,
+  onClose,
+  preset,
+}: {
+  open: boolean;
+  onClose: () => void;
+  preset?: FeedbackPreset;
+}) {
   return (
     <Dialog
       closeOnBackdrop={false}
@@ -28,22 +44,22 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
       description="Votre message est lu par l’équipe qui fait évoluer l’application."
       className="max-w-xl"
     >
-      <FeedbackForm onClose={onClose} />
+      <FeedbackForm onClose={onClose} preset={preset} />
     </Dialog>
   );
 }
 
 /** Mounted only while the dialog is open: it starts empty and pre-filled each time. */
-function FeedbackForm({ onClose }: { onClose: () => void }) {
+function FeedbackForm({ onClose, preset }: { onClose: () => void; preset?: FeedbackPreset }) {
   const me = useMe();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [openedAt] = useState(() => new Date().toISOString());
-  const [kind, setKind] = useState<FeedbackKind>('BUG');
-  const [module, setModule] = useState<string>(() => moduleOfPath(pathname));
+  const [kind, setKind] = useState<FeedbackKind>(preset?.kind ?? 'BUG');
+  const [module, setModule] = useState<string>(() => preset?.module ?? moduleOfPath(pathname));
   // The page as it is in the address bar (« /surveillance/courriels »), not the title of the tab.
-  const [screen, setScreen] = useState(() => pathname.slice(0, 120));
-  const [title, setTitle] = useState('');
+  const [screen, setScreen] = useState(() => (preset?.screen ?? pathname).slice(0, 120));
+  const [title, setTitle] = useState(preset?.title ?? '');
   const [description, setDescription] = useState('');
   const [steps, setSteps] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});

@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { FeedbackDialog } from './feedback/new-dialog';
+import { ScreenHelpLink } from '@/components/help/screen-help';
 import { ImpersonateDialog, stopImpersonation } from './admin/impersonate-dialog';
 import { UnlockForm, useCashierName, useLocalCashier } from '@/till/cashier-switch';
 
@@ -266,6 +267,7 @@ export function AppShell() {
       <main id="contenu" className={cn('min-w-0 px-4 py-6 sm:px-6 lg:px-8')}>
         <div className="mx-auto max-w-6xl">
           <ImpersonationBanner />
+          {lockedBy ? null : <ScreenHelpLink />}
           {lockedBy ? <TillLocked cashierId={lockedBy} /> : <Outlet />}
           <LegalLinks className="mt-10 border-t pt-4" />
         </div>

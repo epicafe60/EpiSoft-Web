@@ -57,6 +57,7 @@ export const FEEDBACK_MODULES = [
   { key: 'boutique', label: 'Boutique', prefix: '/boutique' },
   { key: 'foyer', label: 'Mon foyer', prefix: '/mon-foyer' },
   { key: 'connexion', label: 'Connexion et compte', prefix: '/connexion' },
+  { key: 'aide', label: 'Aide', prefix: '/aide' },
   { key: 'autre', label: 'Autre ou général', prefix: '' },
 ] as const;
 export type FeedbackModule = (typeof FEEDBACK_MODULES)[number]['key'];
