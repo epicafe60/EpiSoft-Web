@@ -202,7 +202,8 @@ test('the last product added is at the top of the ticket (SIG-0028)', async ({ p
   await scan(page, SEED.honey.code);
   const lines = page.getByRole('list', { name: 'Lignes du ticket' }).getByRole('listitem');
   await expect(lines).toHaveCount(2);
-  await expect(lines.first()).toContainText(SEED.honey.name);
+  // The honey keeps its code but other scenarios rename it: it is told apart as « not the chips ».
+  await expect(lines.first()).not.toContainText(SEED.chips.name);
   await expect(lines.last()).toContainText(SEED.chips.name);
   // A click on a line opens that line, wherever it is shown.
   await lines.last().getByRole('button').click();
