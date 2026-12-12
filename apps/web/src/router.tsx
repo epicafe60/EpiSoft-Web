@@ -3,6 +3,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   redirect,
 } from '@tanstack/react-router';
@@ -51,7 +52,6 @@ import { PreordersPage } from './routes/shop/staff';
 import { StatsPage } from './routes/stats/stats-page';
 import { ImportsPage } from './routes/stats/imports-page';
 import { IntegrityPage } from './routes/admin/integrity';
-import { HelpArticlePage, HelpPage } from './routes/help';
 import { EmailTemplatesPage } from './routes/admin/email/email-templates-page';
 import { PdfTemplatesPage } from './routes/admin/documents/pdf-templates-page';
 import { FeedbackDetailPage, ManageFeedbackPage, MyFeedbackPage } from './routes/feedback/pages';
@@ -512,15 +512,17 @@ const adminAuditRoute = createRoute({
   path: '/journal',
   component: AuditPage,
 });
+// The help (about 2 MB of articles) is its own file, loaded when it is opened. It stays in the
+// precache of the service worker, so it still opens offline, the till included.
 const helpRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/aide',
-  component: HelpPage,
+  component: lazyRouteComponent(() => import('./routes/help'), 'HelpPage'),
 });
 const helpArticleRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/aide/$slug',
-  component: HelpArticlePage,
+  component: lazyRouteComponent(() => import('./routes/help'), 'HelpArticlePage'),
 });
 
 const feedbackRoute = createRoute({
