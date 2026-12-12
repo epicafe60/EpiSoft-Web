@@ -22,7 +22,6 @@ const NOT_DOCUMENTED_YET = [
   '/signalements',
   '/mon-foyer',
   '/boutique',
-  '/caisse',
   '/membres',
   '/foyers',
   '/catalogue',
@@ -67,6 +66,7 @@ describe('the articles of the help', () => {
       (r) =>
         r !== '/' &&
         r !== '/$' &&
+        r !== '/caisse/tickets' && // old address, redirects to « Opérations du jour »
         !covered.has(r) &&
         !NOT_DOCUMENTED_YET.some((p) => r.startsWith(p)),
     );
