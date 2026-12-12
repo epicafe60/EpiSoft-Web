@@ -110,7 +110,7 @@ test('CA §4.4: the till sells offline and sends every ticket once when the netw
   await page.getByRole('link', { name: 'Clôture' }).click();
   await page.getByLabel('50 €', { exact: true }).fill('2');
   await page.getByLabel('5 €', { exact: true }).fill('1');
-  await expect(page.getByText('Écart')).toBeVisible();
+  await expect(page.getByText('Écart', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Clôturer la session' }).click();
   await page.getByRole('button', { name: 'Confirmer la clôture' }).click();
   await expect(page.getByText('Session clôturée.', { exact: false })).toBeVisible();
