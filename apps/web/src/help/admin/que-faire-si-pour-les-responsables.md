@@ -2,6 +2,7 @@
 title: Que faire si… pour les responsables
 module: admin
 roles: [ADMIN, COMPTA]
+related: [a-surveiller-et-alertes, qui-peut-faire-quoi, premier-jour-de-responsable]
 order: 90
 updated: 2026-12-12
 ---

@@ -2,6 +2,8 @@
 title: Modifier les courriels de l’application
 module: admin
 roles: [ADMIN]
+routes: [/admin/courriels]
+related: [journal-des-courriels, rappels-et-envoi-des-courriels, modifier-les-documents-pdf]
 order: 10
 updated: 2026-12-12
 ---
