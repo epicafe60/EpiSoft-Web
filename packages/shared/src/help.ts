@@ -71,11 +71,18 @@ export function parseHelpArticle(raw: string, path: string): HelpArticle {
   const m = text.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!m) throw new Error(`${path} : en-tête --- manquant`);
   const fields = new Map<string, string>();
+  let last: string | null = null;
   for (const line of m[1]!.split('\n')) {
     if (!line.trim() || line.trim().startsWith('#')) continue;
+    // A long list wrapped by the formatter: the indented line continues the previous value.
+    if (/^\s/.test(line) && last !== null) {
+      fields.set(last, `${fields.get(last)} ${line.trim()}`);
+      continue;
+    }
     const i = line.indexOf(':');
     if (i < 1) throw new Error(`${path} : ligne d’en-tête illisible « ${line} »`);
-    fields.set(line.slice(0, i).trim(), line.slice(i + 1));
+    last = line.slice(0, i).trim();
+    fields.set(last, line.slice(i + 1));
   }
   const str = (k: string): string => {
     const v = fields.get(k);
