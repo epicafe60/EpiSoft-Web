@@ -51,7 +51,7 @@ import { PreordersPage } from './routes/shop/staff';
 import { StatsPage } from './routes/stats/stats-page';
 import { ImportsPage } from './routes/stats/imports-page';
 import { IntegrityPage } from './routes/admin/integrity';
-import { HelpPage } from './routes/help';
+import { HelpArticlePage, HelpPage } from './routes/help';
 import { EmailTemplatesPage } from './routes/admin/email/email-templates-page';
 import { PdfTemplatesPage } from './routes/admin/documents/pdf-templates-page';
 import { FeedbackDetailPage, ManageFeedbackPage, MyFeedbackPage } from './routes/feedback/pages';
@@ -517,6 +517,11 @@ const helpRoute = createRoute({
   path: '/aide',
   component: HelpPage,
 });
+const helpArticleRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/aide/$slug',
+  component: HelpArticlePage,
+});
 
 const feedbackRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -666,6 +671,7 @@ const routeTree = rootRoute.addChildren([
       zClosingsRoute,
     ]),
     helpRoute,
+    helpArticleRoute,
     feedbackRoute,
     feedbackManageRoute,
     feedbackDetailRoute,

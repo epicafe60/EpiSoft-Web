@@ -41,6 +41,7 @@ test('staff screens are accessible', async ({ page }) => {
     ['/appros/stock', /Approvisionnement|Stock/],
     ['/catalogue', /Catalogue|Produits/],
     ['/aide', /Aide/],
+    ['/aide/que-faire-si-a-la-caisse', /Que faire si/],
     ['/admin/courriels', /Administration/],
     ['/admin/documents', /Administration/],
     ['/surveillance', /Surveillance/],

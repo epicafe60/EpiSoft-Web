@@ -11,6 +11,7 @@ export * from './email-templates';
 export * from './pdf-templates';
 export * from './operations';
 export * from './feedback';
+export * from './help';
 export * from './files';
 export * from './forms';
 export * from './money';

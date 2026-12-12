@@ -14,6 +14,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { getMeta, tillDb } from './db';
 import { TillProvider, useTill } from './context';
 import { CashierSwitchDialog, useCashierName, useCashierSwitchRequests } from './cashier-switch';
+import { useScreenHelp } from '@/components/help/screen-help';
 
 /** R-OFF-05: permanent indicator — online or not, operations waiting, last synchronisation. */
 function StatusIndicator() {
@@ -203,13 +204,7 @@ function TillHeader() {
           <ConnectedCashiers />
         </span>
         <StatusIndicator />
-        <Link
-          to="/aide"
-          className="text-sm text-muted-foreground underline hover:text-foreground"
-          title="Que faire si…"
-        >
-          Aide
-        </Link>
+        <TillHelpLink />
         <ThemeToggle />
       </header>
       <HealthBanners />
@@ -297,6 +292,26 @@ function DeviceUnknownBanner() {
         {error ? <span className="text-destructive">{error}</span> : null}
       </form>
     </div>
+  );
+}
+
+/** « Aide »: the article of the till screen the person is on, else the help. */
+function TillHelpLink() {
+  const article = useScreenHelp();
+  const cls = 'text-sm text-muted-foreground underline hover:text-foreground';
+  return article ? (
+    <Link
+      to="/aide/$slug"
+      params={{ slug: article.slug }}
+      className={cls}
+      title="Aide sur cet écran"
+    >
+      Aide
+    </Link>
+  ) : (
+    <Link to="/aide" className={cls} title="Aide">
+      Aide
+    </Link>
   );
 }
 
