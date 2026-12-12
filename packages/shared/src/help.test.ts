@@ -52,6 +52,11 @@ describe('parseHelpArticle', () => {
     });
     expect(a.body).toBe('## Pas à pas\n\n1. Ouvrir.');
   });
+  it('reads a list wrapped on several lines by the formatter', () => {
+    const a = article('x', 'title: T\nmodule: appros\nrelated:\n  [a-b, c-d,\n    e-f]');
+    expect(a.related).toEqual(['a-b', 'c-d', 'e-f']);
+  });
+
   it('accepts Windows line endings and defaults the optional fields', () => {
     const a = parseHelpArticle('---\r\ntitle: T\r\nmodule: caisse\r\n---\r\nCorps', './c/t.md');
     expect(a).toMatchObject({ roles: [], routes: [], start: false, order: 100, updated: null });
