@@ -20,7 +20,7 @@ async function scan(page: Page, code: string) {
   await input.press('Enter');
 }
 
-async function payAll(page: Page, method: 'Espèces' | 'Cagnotte' | 'Carte') {
+async function payAll(page: Page, method: 'Espèces' | 'Cagnotte' | 'Carte', till: string) {
   await page.getByRole('button', { name: 'Encaisser' }).click();
   const dialog = page.getByRole('dialog', { name: 'Règlement' });
   await dialog.getByRole('radio', { name: method }).click();
@@ -28,20 +28,24 @@ async function payAll(page: Page, method: 'Espèces' | 'Cagnotte' | 'Carte') {
   await expect(dialog.getByTestId('remaining')).toHaveText(/0,00/);
   await dialog.getByRole('button', { name: 'Valider le ticket' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(/Ticket E2E-[0-9]+ enregistré/)).toBeVisible();
+  await expect(page.getByText(new RegExp(`Ticket ${till}-[0-9]+ enregistré`))).toBeVisible();
 }
 
 test('CA §4.4: the till sells offline and sends every ticket once when the network is back', async ({
   page,
   context,
-}) => {
+}, testInfo) => {
+  // One till name per attempt: a retry runs in the same database, where the name of the first
+  // attempt is taken (409), so the till would be given a drawn name and the tickets would not be
+  // the ones expected here, which hides the real failure behind a second one.
+  const till = `E2E-r${testInfo.retry}`;
   // Other tests may have sold before: compare with the state at the start.
   const stockBefore = Number(
     (await query<{ s: string }>(`select stock_qty as s from app.product where code = '111001'`))[0]!
       .s,
   );
   await closeAllSessions();
-  await nameTill(page, 'E2E');
+  await nameTill(page, till);
   await login(page, USERS.cashier);
   await page.goto('/caisse');
 
@@ -57,7 +61,7 @@ test('CA §4.4: the till sells offline and sends every ticket once when the netw
   await scan(page, SEED.chips.ean);
   await scan(page, SEED.chips.ean);
   await expect(page.getByTestId('ticket-total')).toHaveText(/5,00/);
-  await payAll(page, 'Espèces');
+  await payAll(page, 'Espèces', till);
   await expect(page.getByText('Tout est envoyé')).toBeVisible({ timeout: 15_000 });
 
   // Network down (R-OFF-05 indicator).
@@ -69,7 +73,7 @@ test('CA §4.4: the till sells offline and sends every ticket once when the netw
   await page.getByRole('option', { name: /DUPONT Marie/ }).click();
   await expect(page.getByText('20,00 €')).toBeVisible();
   await scan(page, SEED.chips.ean);
-  await payAll(page, 'Cagnotte');
+  await payAll(page, 'Cagnotte', till);
   await expect(page.getByText('1 en attente d’envoi')).toBeVisible();
 
   // Weighted product from a till tab (R-VTE-04).
@@ -78,7 +82,7 @@ test('CA §4.4: the till sells offline and sends every ticket once when the netw
   await page.getByLabel('Quantité (kg)').fill('0,5');
   await page.getByRole('button', { name: 'Ajouter au ticket' }).click();
   await expect(page.getByTestId('ticket-total')).toHaveText(/1,60/);
-  await payAll(page, 'Carte');
+  await payAll(page, 'Carte', till);
   await expect(page.getByText('2 en attente d’envoi')).toBeVisible();
 
   // Network back: everything is sent, once.
@@ -86,7 +90,7 @@ test('CA §4.4: the till sells offline and sends every ticket once when the netw
   await expect(page.getByText('Tout est envoyé')).toBeVisible({ timeout: 30_000 });
 
   const sales = await query<{ n: number }>(
-    `select count(*)::int as n from app.sale s join app.pos_device d on d.id = s.device_id where d.name = 'E2E'`,
+    `select count(*)::int as n from app.sale s join app.pos_device d on d.id = s.device_id where d.name = '${till}'`,
   );
   expect(sales[0]!.n).toBe(3);
   const balance = await query<{ balance: string }>(
@@ -115,7 +119,7 @@ test('CA §4.4: the till sells offline and sends every ticket once when the netw
   await page.getByRole('button', { name: 'Confirmer la clôture' }).click();
   await expect(page.getByText('Session clôturée.', { exact: false })).toBeVisible();
   const count = await query<{ expected_cash: string; difference: string }>(
-    `select c.expected_cash, c.difference from app.cash_count c join app.cash_session s on s.id = c.session_id join app.pos_device d on d.id = s.device_id where d.name = 'E2E'`,
+    `select c.expected_cash, c.difference from app.cash_count c join app.cash_session s on s.id = c.session_id join app.pos_device d on d.id = s.device_id where d.name = '${till}'`,
   );
   expect(count[0]).toEqual({ expected_cash: '105.00', difference: '0.00' });
 });
