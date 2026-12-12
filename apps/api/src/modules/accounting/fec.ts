@@ -13,6 +13,7 @@ import {
 } from '@episoft/shared';
 import type { Config } from '../../config';
 import { toShopDate } from '../../lib/dates';
+import { audit } from '../../lib/audit';
 import { conflict, notFound } from '../../lib/problem';
 import { loadSettings } from '../admin/settings-store';
 
@@ -144,6 +145,13 @@ export const fecRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> = asyn
         `Le FEC ne peut pas être produit : ${blocking[0]!.message}${blocking.length > 1 ? ` (et ${blocking.length - 1} autre(s) anomalie(s) : voir le contrôle du FEC)` : ''}`,
       );
     const name = siren ? siren.replace(/\s/g, '') : 'SIREN';
+    // The whole accounting leaves the application: who took it, and when, is kept.
+    await audit(db, req, {
+      action: 'fec.export',
+      entity: 'fiscal_year',
+      entityId: fy.id,
+      after: { fiscalYear: fy.label, lines: data.lines.length },
+    });
     return reply
       .header(
         'content-disposition',

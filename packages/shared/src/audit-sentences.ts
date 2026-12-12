@@ -69,6 +69,7 @@ export const AUDIT_SENTENCES = {
   'sale.reprint': (a) => `a réimprimé un ticket (DUPLICATA)${named(a, 'number')}`,
   'period.close': (a) =>
     `a clôturé ${a?.kind === 'YEAR' ? 'une année' : a?.kind === 'MONTH' ? 'un mois' : 'une journée'} de caisse${named(a, 'start')}`,
+  'fec.export': (a) => `a téléchargé le FEC${named(a, 'fiscalYear')}`,
   'fiscal.archive': () => 'a exporté l’archive fiscale de la caisse',
   'sale.email_sent': (a) => `a envoyé un ticket par courriel${named(a, 'number')}`,
   'sale.warnings_reviewed': (a) => `a examiné les avertissements d’un ticket${named(a, 'number')}`,

@@ -216,6 +216,7 @@ export const REVERT_POLICIES: Record<AuditAction, Resolver> = {
   ),
   'sale.reprint': none('Un duplicata imprimé est tracé : il ne s’efface pas.'),
   'period.close': none('Une clôture de période est définitive (ADR 0016).'),
+  'fec.export': none('Un export ne modifie rien.'),
   'fiscal.archive': none('Un export ne modifie rien.'),
   'sale.email_sent': none(CANNOT_UNSEND),
   'sale.warnings_reviewed': restore,

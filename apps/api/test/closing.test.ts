@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { expectIntegrity } from './integrity-helper';
-import { account, entry, type Db } from '@episoft/db';
+import { account, auditLog, entry, type Db } from '@episoft/db';
 import { createUser, login, setupTestApp } from './helpers';
 
 let t: Awaited<ReturnType<typeof setupTestApp>>;
@@ -101,6 +101,10 @@ describe('reports (R-CPT-16, R-CPT-17)', () => {
     expect(lines[0]).toContain('JournalCode\tJournalLib\tEcritureNum');
     expect(lines).toHaveLength(3);
     expect(lines[1]).toContain('OD-2026-0001');
+    // The download is kept in the audit log (the refused attempt above is not).
+    const logged = await t.db.select().from(auditLog).where(eq(auditLog.action, 'fec.export'));
+    expect(logged).toHaveLength(1);
+    expect(logged[0]!.entityId).toBe(fy);
   });
 });
 

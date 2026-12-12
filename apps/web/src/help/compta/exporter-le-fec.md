@@ -25,6 +25,8 @@ Le **FEC** (fichier des écritures comptables) est le fichier standard que l’a
 2. En bas de l’écran, le bloc « Fichier des écritures comptables (FEC) » : cliquez sur « Exporter le FEC ».
 3. Le navigateur télécharge un fichier nommé `SIRENFECAAAAMMJJ.txt` (le SIREN de l’association suivi de `FEC` et de la date de fin de l’exercice). Si le SIREN n’est pas renseigné, le fichier s’appelle `SIRENFEC…` (voir le tableau).
 
+Chaque téléchargement du FEC est noté dans le journal d’audit (qui, quand, quel exercice). Un export refusé par le contrôle n’est pas noté.
+
 ## Le contrôle avant export
 
 Le FEC n’est produit que s’il ne contient **aucune erreur**. Les erreurs bloquent l’export ; les avertissements sont seulement signalés. Pour un exercice **clôturé**, le contrôle est affiché à l’écran [Clôture](app:/compta/cloture), sous « Contrôle du FEC : conforme » ou « Contrôle du FEC : anomalies à corriger ». Si l’export est bloqué, le navigateur affiche le message de refus (au lieu de télécharger le fichier) :
