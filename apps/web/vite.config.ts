@@ -16,6 +16,9 @@ export default defineConfig({
       manifest: false,
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The help articles are bundled (they must work offline, at the till too): the main file passed
+        // the 2 MiB default, and the build then fails.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         importScripts: ['push-sw.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/docs/],
