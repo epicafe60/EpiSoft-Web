@@ -40,7 +40,14 @@ export async function startTill(page: Page, device: string, float = '50') {
   await nameTill(page, device);
   await login(page, USERS.cashier);
   await page.goto('/caisse');
-  await page.getByLabel('Fond de caisse (€)').fill(float);
+  // The float typed must still be there when the form is sent: in one CI run the till opened with
+  // the proposed float (50 €) instead of the 100 € typed, while the state of the device was being
+  // loaded (cause not reproduced locally, even with a slowed CPU and API). Typed again until it holds.
+  const floatInput = page.getByLabel('Fond de caisse (€)');
+  await expect(async () => {
+    await floatInput.fill(float);
+    await expect(floatInput).toHaveValue(float, { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
   // Another client may have opened a session since the cleanup above (the shop has one drawer:
   // the till would join it and ignore this float). Closed again just before ours is sent.
   await closeAllSessions();
