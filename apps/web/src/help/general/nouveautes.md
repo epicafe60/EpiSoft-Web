@@ -5,12 +5,16 @@ roles: []
 rules: []
 related: [utiliser-laide, bien-demarrer, signaler-un-probleme]
 order: 6
-updated: 2026-12-12
+updated: 2026-12-29
 ---
 
 ## À quoi ça sert
 
 Ce qui a changé de visible dans l’application, du plus récent au plus ancien, en quelques mots. Une idée de la liste vient souvent d’un [signalement](aide:signaler-un-probleme) : merci à celles et ceux qui en font.
+
+## 29 décembre 2026
+
+- **Fournisseurs : le lien des tarifs est cliquable.** Sur la fiche du fournisseur, le lien saisi s’affiche en dessous du champ : un clic l’ouvre. Voir [Fournisseurs](aide:fournisseurs).
 
 ## 12 décembre 2026
 
