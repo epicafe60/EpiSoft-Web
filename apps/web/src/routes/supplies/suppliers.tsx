@@ -7,6 +7,7 @@ import { formatQty, parseQtyToMilli, PRODUCT_STATUS_LABELS, supplierSchema } fro
 import { api, ApiError } from '@/lib/api';
 import { useSavedNotice, type SavedNotice } from '@/lib/saved-notice';
 import { euro, formatDate } from '@/lib/format';
+import { webAddress } from '@/lib/url';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Badge, Card, CardContent, CardHeader, CardTitle, Table } from '@/components/ui/card';
 import { Alert, Checkbox, Field, Input, Label } from '@/components/ui/form';
@@ -196,6 +197,21 @@ function SupplierForm({
     </Field>
   );
 
+  // SIG-0034: what is typed in an address field is also a link to click, under the field.
+  const linkOf = (k: keyof FormState) => {
+    const href = webAddress(f[k] as string | null);
+    return href ? (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="-mt-2 block truncate text-sm text-primary underline"
+      >
+        {href}
+      </a>
+    ) : null;
+  };
+
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
       <form onSubmit={submit} className="grid content-start gap-4" noValidate>
@@ -287,6 +303,7 @@ function SupplierForm({
               </div>
             </fieldset>
             {text('priceListUrl', 'Lien vers les tarifs')}
+            {linkOf('priceListUrl')}
             <div className="flex flex-wrap gap-6">
               <div className="flex items-center gap-2">
                 <Checkbox
